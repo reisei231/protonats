@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+// Package fixtures.v1 exercises the generator features that the examples do
+// not use. It is generated together with gRPC code.
+package fixtures.v1;
+
+import "google/protobuf/empty.proto";
+import "protonats/v1/options.proto";
+
+option go_package = "github.com/reisei231/protonats/integration/gen/fixtures/v1;fixturesv1";
+option (protonats.v1.stream) = {
+  name: "FIX"
+  subjects: "fix.js.>"
+  description: "test \"stream\""
+  storage: STORAGE_MEMORY
+  max_msgs: 1000
+  discard: DISCARD_OLD
+  duplicate_window: {seconds: 10}
+};
+option (protonats.v1.stream) = {
+  name: "FIX_DLQ"
+  subjects: "fix.dlq"
+  storage: STORAGE_MEMORY
+};
+option (protonats.v1.stream) = {
+  name: "ELSEWHERE"
+  subjects: "elsewhere.>"
+  external: true
+};
+
+message Outer {
+  // Nested event with presence.
+  message Happened {
+    option (protonats.v1.event) = {
+      stream: "FIX"
+      subject: "fix.js.happened"
+    };
+    optional int32 n = 1;
+  }
+  string text = 1;
+}
+
+message Ping {
+  option (protonats.v1.event) = {subject: "fix.core.ping"};
+  int32 n = 1;
+}
+
+message Task {
+  string id = 1;
+}
+
+// Echo is served by gRPC and Protonats at the same time.
+service Echo {
+  rpc Say(Outer) returns (Outer) {
+    option (protonats.v1.rpc) = {
+      idempotent: true
+      retry: {
+        max_attempts: 3
+        initial_backoff: {nanos: 10000000}
+        attempt_timeout: {nanos: 200000000}
+      }
+    };
+  }
+  rpc Clear(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // Watch exists only in gRPC.
+  rpc Watch(Outer) returns (stream Outer) {
+    option (protonats.v1.rpc) = {exclude: true};
+  }
+}
+
+service Internal {
+  option (protonats.v1.service) = {exclude: true};
+  rpc Chat(stream Outer) returns (stream Outer);
+}
+
+service Second {
+  rpc Say(Task) returns (Task);
+}
+
+service Worker {
+  // Do is acknowledged by the handler.
+  rpc Do(Task) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      transport: JETSTREAM
+      stream: "FIX"
+      subject: "fix.js.task"
+      durable: "do"
+      ack_mode: ACK_MODE_MANUAL
+      ack_wait: {seconds: 1}
+      in_progress_interval: {nanos: 200000000}
+    };
+  }
+  rpc Retry(Task) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      stream: "FIX"
+      filter_subjects: "fix.js.retry.*"
+      filter_subjects: "fix.js.again"
+      durable: "retry"
+      ack_wait: {seconds: 1}
+      max_processing_attempts: 3
+      deliver_policy: DELIVER_ALL
+      redelivery: {
+        initial_delay: {nanos: 20000000}
+        max_delay: {nanos: 100000000}
+      }
+      dead_letter: {
+        stream: "FIX_DLQ"
+        subject: "fix.dlq"
+      }
+    };
+  }
+  rpc Scheduled(Task) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      stream: "FIX"
+      subject: "fix.js.scheduled"
+      durable: "scheduled"
+      max_deliver: 5
+      backoff: {seconds: 1}
+      backoff: {seconds: 5}
+      deliver_policy: DELIVER_NEW
+    };
+  }
+  rpc Everything(Ping) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      subject: "fix.core.*"
+      queue_group: ""
+      concurrency: 4
+    };
+  }
+}

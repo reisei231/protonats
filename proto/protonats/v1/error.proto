@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package protonats.v1;
+
+import "google/protobuf/any.proto";
+
+option go_package = "github.com/reisei231/protonats/proto/protonats/v1;protonatsv1";
+
+// ErrorDetails is the body of an RPC error response. The code and the message
+// travel in the Protonats-Status and Protonats-Message headers.
+message ErrorDetails {
+  repeated google.protobuf.Any details = 1;
+}

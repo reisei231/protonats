@@ -1,0 +1,10 @@
+syntax = "proto3";
+package users.v1;
+option go_package = "example.com/demo/gen/users/v1;usersv1";
+
+message GetUserRequest { string id = 1; }
+message User { string id = 1; }
+
+service UserService {
+  rpc GetUser(GetUserRequest) returns (User);
+}

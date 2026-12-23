@@ -1,0 +1,32 @@
+syntax = "proto3";
+package orders.v1;
+option go_package = "example.com/demo/gen/orders/v1;ordersv1";
+
+import "protonats/v1/options.proto";
+
+option (protonats.v1.stream) = {
+  name: "ORDERS"
+  subjects: "orders.events.>"
+  storage: STORAGE_FILE
+  retention: RETENTION_LIMITS
+  max_age: { seconds: 604800 }
+  replicas: 1
+};
+
+message OrderCreated {
+  option (protonats.v1.event) = {
+    transport: JETSTREAM
+    stream: "ORDERS"
+    subject: "orders.events.created"
+  };
+  string order_id = 1;
+  string tenant_id = 2;
+}
+
+message OrderViewed {
+  option (protonats.v1.event) = {
+    transport: CORE
+    subject: "orders.viewed"
+  };
+  string order_id = 1;
+}

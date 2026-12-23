@@ -1,0 +1,14 @@
+# buf generate --template integration/buf.gen.yaml, from the repository root.
+version: v2
+inputs:
+  - directory: integration/proto
+plugins:
+  - local: protoc-gen-go
+    out: integration/gen
+    opt: [paths=source_relative]
+  - local: protoc-gen-go-grpc
+    out: integration/gen
+    opt: [paths=source_relative]
+  - local: protoc-gen-go-protonats
+    out: integration/gen
+    opt: [paths=source_relative]

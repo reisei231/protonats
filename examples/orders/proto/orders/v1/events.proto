@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package orders.v1;
+
+import "protonats/v1/options.proto";
+
+option go_package = "github.com/reisei231/protonats/examples/orders/gen/orders/v1;ordersv1";
+option (protonats.v1.stream) = {
+  name: "ORDERS"
+  subjects: "orders.events.>"
+  storage: STORAGE_FILE
+  retention: RETENTION_LIMITS
+  max_age: {seconds: 604800}
+  replicas: 1
+};
+
+// OrderCreated is stored in the ORDERS stream.
+message OrderCreated {
+  option (protonats.v1.event) = {
+    transport: JETSTREAM
+    stream: "ORDERS"
+    subject: "orders.events.created"
+  };
+  string order_id = 1;
+  string tenant_id = 2;
+}
+
+// OrderViewed is a transient event without delivery guarantees.
+message OrderViewed {
+  option (protonats.v1.event) = {
+    transport: CORE
+    subject: "orders.viewed"
+  };
+  string order_id = 1;
+}

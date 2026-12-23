@@ -1,0 +1,12 @@
+NATS/1.0
+Protonats-Correlation-Id: corr-1
+Protonats-Message-Type: google.protobuf.StringValue
+Protonats-Meta-tenant: north%201%25
+Protonats-Meta-tenant: %C3%BC
+Protonats-Request-Id: req-2
+Protonats-Version: 1
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+tracestate: k=v
+
+
+42

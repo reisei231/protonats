@@ -1,0 +1,8 @@
+# Regenerates the Go code of the option schemas (proto/).
+version: v2
+inputs:
+  - directory: proto
+plugins:
+  - local: protoc-gen-go
+    out: proto
+    opt: [paths=source_relative]

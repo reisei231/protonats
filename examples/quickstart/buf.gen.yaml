@@ -1,0 +1,12 @@
+# Run from the repository root, where buf.yaml resolves the imports:
+#   buf generate --template examples/quickstart/buf.gen.yaml
+version: v2
+inputs:
+  - directory: examples/quickstart/proto
+plugins:
+  - local: protoc-gen-go
+    out: examples/quickstart/gen
+    opt: [paths=source_relative]
+  - local: protoc-gen-go-protonats
+    out: examples/quickstart/gen
+    opt: [paths=source_relative]

@@ -1,0 +1,9 @@
+NATS/1.0
+Protonats-Message: no%20such%20user%0A100%25
+Protonats-Request-Id: req-1
+Protonats-Status: 5
+Protonats-Version: 1
+
+
+2
+,type.googleapis.com/google.protobuf.Duration
