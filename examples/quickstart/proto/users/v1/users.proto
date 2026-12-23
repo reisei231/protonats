@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package users.v1;
+
+option go_package = "github.com/reisei231/protonats/examples/quickstart/gen/users/v1;usersv1";
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message User {
+  string id = 1;
+  string name = 2;
+}
+
+// UserService needs no Protonats options: every unary method is an RPC.
+service UserService {
+  // GetUser returns a user or a NotFound error.
+  rpc GetUser(GetUserRequest) returns (User);
+}

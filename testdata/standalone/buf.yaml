@@ -1,0 +1,5 @@
+version: v2
+modules:
+  - path: proto
+  # protonats/v1/options.proto, copied from the Go module; see the README.
+  - path: third_party

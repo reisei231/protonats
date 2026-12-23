@@ -1,0 +1,9 @@
+/.bin/
+/dist/
+/third_party/
+*.test
+*.out
+*.prof
+.DS_Store
+.idea/
+.vscode/

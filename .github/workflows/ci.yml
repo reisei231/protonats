@@ -1,0 +1,54 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROTOC_VERSION: "37.1"
+      TASK_VERSION: v3.55.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.27.x
+          cache-dependency-path: "**/go.sum"
+      - name: Install tools
+        run: |
+          go install github.com/go-task/task/v3/cmd/task@${TASK_VERSION}
+          curl -sSfLo protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip"
+          unzip -q protoc.zip -d "$RUNNER_TEMP/protoc" && rm protoc.zip
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          task tools
+      - run: task ci
+      - name: Check the option schemas for breaking changes
+        if: github.event_name == 'pull_request'
+        run: |
+          base="origin/${{ github.base_ref }}"
+          if git cat-file -e "$base:proto/protonats/v1/options.proto" 2>/dev/null; then
+            task breaking AGAINST=".git#ref=$(git rev-parse "$base"),subdir=proto"
+          else
+            echo "the base has no schemas yet"
+          fi
+      - run: task fuzz TIME=10s
+
+  runtime-go-minimum:
+    # The library supports an older Go than the integration tests need.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.26.x
+      - run: go test ./...
+        env:
+          GOTOOLCHAIN: local

@@ -1,0 +1,19 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+      description: Do not include credentials or private payloads.
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: Reproduction
+      description: A minimal .proto file, Go code and configuration.
+    validations: {required: true}
+  - type: input
+    attributes:
+      label: Versions
+      placeholder: Protonats, Go, NATS server, buf or protoc
+    validations: {required: true}

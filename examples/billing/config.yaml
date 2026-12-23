@@ -1,0 +1,16 @@
+protonats:
+  topology:
+    mode: auto
+  server:
+    concurrency: 100
+  services:
+    billing.v1.BillingService:
+      methods:
+        GetInvoice:
+          timeout: 3s
+          max_attempts: 2
+      consumers:
+        ProcessOrder:
+          concurrency: 20
+          batch_size: 50
+          ack_wait: 60s

@@ -1,0 +1,219 @@
+syntax = "proto3";
+
+// Package protonats.v1 contains the contract annotations understood by
+// protoc-gen-go-protonats and the messages used by the Protonats wire protocol.
+//
+// Absent fields are never the same as zero values: an absent field means "use
+// the next lower configuration layer", while an explicit 0 or false is applied.
+package protonats.v1;
+
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/reisei231/protonats/proto/protonats/v1;protonatsv1";
+
+// Extension numbers 50931-50935 are in the range reserved for in-house use
+// (50000-99999). See docs/options.md before relying on them in a public API.
+
+extend google.protobuf.FileOptions {
+  // Streams declared by this file. May be repeated.
+  repeated StreamOptions stream = 50931;
+}
+
+extend google.protobuf.MessageOptions {
+  // Marks a message as an event.
+  optional EventOptions event = 50932;
+}
+
+extend google.protobuf.ServiceOptions {
+  // Service-wide defaults.
+  optional ServiceOptions service = 50933;
+}
+
+extend google.protobuf.MethodOptions {
+  // Customizes a unary RPC. Not needed for the defaults.
+  optional RpcOptions rpc = 50934;
+  // Turns a method into an event consumer.
+  optional ConsumerOptions consumer = 50935;
+}
+
+// Transport selects the NATS delivery mechanism.
+enum Transport {
+  TRANSPORT_UNSPECIFIED = 0;
+  // Core NATS: at-most-once, no persistence and no acknowledgements.
+  CORE = 1;
+  // JetStream: persisted, at-least-once.
+  JETSTREAM = 2;
+}
+
+// Storage is the stream storage backend.
+enum Storage {
+  STORAGE_UNSPECIFIED = 0;
+  STORAGE_FILE = 1;
+  STORAGE_MEMORY = 2;
+}
+
+// Retention is the stream retention policy.
+enum Retention {
+  RETENTION_UNSPECIFIED = 0;
+  RETENTION_LIMITS = 1;
+  RETENTION_INTEREST = 2;
+  RETENTION_WORK_QUEUE = 3;
+}
+
+// Discard says what a full stream does.
+enum Discard {
+  DISCARD_UNSPECIFIED = 0;
+  // Drop the oldest messages.
+  DISCARD_OLD = 1;
+  // Refuse new messages.
+  DISCARD_NEW = 2;
+}
+
+// AckPolicy is the broker acknowledgement policy. Only explicit
+// acknowledgements are supported.
+enum AckPolicy {
+  ACK_UNSPECIFIED = 0;
+  ACK_EXPLICIT = 1;
+}
+
+// AckMode says who acknowledges a message.
+enum AckMode {
+  ACK_MODE_UNSPECIFIED = 0;
+  // The runtime settles the message from the handler's result.
+  ACK_MODE_AUTO = 1;
+  // The handler receives a *jetstream.Message and settles it itself.
+  ACK_MODE_MANUAL = 2;
+}
+
+// DeliverPolicy says where a new durable consumer starts.
+enum DeliverPolicy {
+  DELIVER_UNSPECIFIED = 0;
+  DELIVER_ALL = 1;
+  DELIVER_NEW = 2;
+  DELIVER_LAST = 3;
+  DELIVER_LAST_PER_SUBJECT = 4;
+}
+
+// StreamOptions declares a JetStream stream.
+message StreamOptions {
+  string name = 1;
+  repeated string subjects = 2;
+  optional string description = 3;
+  Retention retention = 4;
+  Storage storage = 5;
+  optional int32 replicas = 6;
+  // 0 means unlimited.
+  google.protobuf.Duration max_age = 7;
+  // -1 means unlimited.
+  optional int64 max_bytes = 8;
+  // -1 means unlimited.
+  optional int64 max_msgs = 9;
+  Discard discard = 10;
+  google.protobuf.Duration duplicate_window = 11;
+  // The stream is operated by somebody else. Protonats checks references to it
+  // but never offers it for registration.
+  bool external = 12;
+}
+
+// EventOptions binds a message type to a subject.
+message EventOptions {
+  Transport transport = 1;
+  // Required for JETSTREAM.
+  string stream = 2;
+  // A literal subject, without wildcards.
+  string subject = 3;
+}
+
+// ServiceOptions holds defaults for the methods of a service.
+message ServiceOptions {
+  // Leaves the whole service out of the Protonats output.
+  bool exclude = 1;
+  // Queue group of RPC methods and Core consumers. An explicit empty value
+  // disables queueing, so that every replica receives every message.
+  optional string queue_group = 2;
+  // Maximum number of concurrently running RPC handlers of this service.
+  optional int32 concurrency = 3;
+  // Default RPC timeout.
+  google.protobuf.Duration timeout = 4;
+}
+
+// RpcOptions customizes a unary RPC.
+message RpcOptions {
+  // Leaves the method out of the Protonats output.
+  bool exclude = 1;
+  optional string subject = 2;
+  google.protobuf.Duration timeout = 3;
+  // Declares that repeating the call is harmless. It is a promise made by the
+  // author of the service; Protonats does not deduplicate calls.
+  bool idempotent = 4;
+  // Requires idempotent.
+  RetryPolicy retry = 5;
+}
+
+// RetryPolicy controls client-side RPC retries.
+message RetryPolicy {
+  // Includes the first call.
+  optional int32 max_attempts = 1;
+  google.protobuf.Duration initial_backoff = 2;
+  google.protobuf.Duration max_backoff = 3;
+  // Limits one attempt, so that a lost reply can be retried within the call
+  // deadline. By default an attempt may use the whole remaining budget.
+  google.protobuf.Duration attempt_timeout = 4;
+}
+
+// ConsumerOptions turns a method into an event consumer. Fields 10 and above
+// apply to JetStream only, unless stated otherwise.
+message ConsumerOptions {
+  // Inherited from the input message when absent.
+  Transport transport = 1;
+  // Inherited from the input message when absent.
+  string stream = 2;
+  // Subject to subscribe to, or the JetStream filter. May contain wildcards.
+  // Inherited from the input message when absent.
+  optional string subject = 3;
+  // Several JetStream filters. Mutually exclusive with subject.
+  repeated string filter_subjects = 4;
+  // Core only.
+  optional string queue_group = 5;
+  // Maximum number of concurrently running handlers. Core and JetStream.
+  optional int32 concurrency = 6;
+
+  // Durable consumer name. Required.
+  string durable = 10;
+  AckPolicy ack_policy = 11;
+  google.protobuf.Duration ack_wait = 12;
+  // Broker delivery limit. -1 means unlimited.
+  optional int32 max_deliver = 13;
+  optional int32 max_ack_pending = 14;
+  DeliverPolicy deliver_policy = 15;
+  // Broker redelivery schedule for messages that were never settled. Replaces
+  // ack_wait.
+  repeated google.protobuf.Duration backoff = 16;
+
+  // Worker settings, never sent to the broker.
+  optional int32 batch_size = 30;
+  google.protobuf.Duration pull_timeout = 31;
+  // Upper bound of processing attempts, counted by broker deliveries. 0 means
+  // unlimited.
+  optional int32 max_processing_attempts = 32;
+  AckMode ack_mode = 33;
+  // Period of the heartbeat that extends ack_wait while a handler is running.
+  // 0 or absent disables it.
+  google.protobuf.Duration in_progress_interval = 34;
+  // Delay before redelivery after an ordinary handler error.
+  RedeliveryPolicy redelivery = 35;
+  DeadLetterOptions dead_letter = 36;
+}
+
+// RedeliveryPolicy is an exponential schedule indexed by delivery number.
+message RedeliveryPolicy {
+  google.protobuf.Duration initial_delay = 1;
+  google.protobuf.Duration max_delay = 2;
+}
+
+// DeadLetterOptions says where messages go when processing is given up.
+message DeadLetterOptions {
+  string stream = 1;
+  string subject = 2;
+}

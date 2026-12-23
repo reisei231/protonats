@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package billing.v1;
+
+import "google/protobuf/empty.proto";
+import "orders/v1/events.proto";
+import "protonats/v1/options.proto";
+
+option go_package = "github.com/reisei231/protonats/examples/billing/gen/billing/v1;billingv1";
+option (protonats.v1.stream) = {
+  name: "BILLING_DLQ"
+  subjects: "billing.dlq.>"
+  storage: STORAGE_FILE
+  retention: RETENTION_LIMITS
+  replicas: 1
+};
+
+message GetInvoiceRequest {
+  string id = 1;
+}
+
+message Invoice {
+  string id = 1;
+}
+
+message RebuildIndex {
+  string tenant_id = 1;
+}
+
+service BillingService {
+  option (protonats.v1.service) = {
+    queue_group: "billing"
+    concurrency: 100
+  };
+
+  // GetInvoice returns an invoice by its order ID.
+  rpc GetInvoice(GetInvoiceRequest) returns (Invoice) {
+    option (protonats.v1.rpc) = {
+      subject: "billing.invoice.get"
+      timeout: {seconds: 3}
+      idempotent: true
+      retry: {
+        max_attempts: 3
+        initial_backoff: {nanos: 100000000}
+      }
+    };
+  }
+
+  // ProcessOrder creates an invoice for a new order.
+  rpc ProcessOrder(orders.v1.OrderCreated) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      durable: "billing-orders"
+      ack_policy: ACK_EXPLICIT
+      ack_wait: {seconds: 30}
+      max_deliver: -1
+      max_processing_attempts: 5
+      max_ack_pending: 100
+      concurrency: 10
+      batch_size: 20
+      dead_letter: {
+        stream: "BILLING_DLQ"
+        subject: "billing.dlq.orders"
+      }
+    };
+  }
+
+  // TrackView counts views. Events may be lost.
+  rpc TrackView(orders.v1.OrderViewed) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {queue_group: "billing-views"};
+  }
+
+  // Rebuild is bound to a subject of its own; its message is not an event.
+  rpc Rebuild(RebuildIndex) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {
+      transport: CORE
+      subject: "billing.rebuild"
+    };
+  }
+}

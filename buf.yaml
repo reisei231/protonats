@@ -1,0 +1,26 @@
+# Workspace of this repository. Only `proto` is meant for the Buf Schema
+# Registry; the other modules are examples and test fixtures.
+version: v2
+modules:
+  - path: proto
+    name: buf.build/reisei231/protonats
+    lint:
+      use: [STANDARD]
+      ignore_only:
+        # The option syntax favours short values: CORE, ACK_EXPLICIT.
+        ENUM_VALUE_PREFIX: [proto/protonats/v1/options.proto]
+        ENUM_ZERO_VALUE_SUFFIX: [proto/protonats/v1/options.proto]
+  - path: examples/quickstart/proto
+  - path: examples/orders/proto
+  - path: examples/billing/proto
+  - path: integration/proto
+lint:
+  use: [STANDARD]
+  except:
+    # Event consumers take event messages and return Empty by design.
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+    - RPC_REQUEST_RESPONSE_UNIQUE
+    - SERVICE_SUFFIX
+breaking:
+  use: [FILE]
