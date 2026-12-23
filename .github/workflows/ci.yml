@@ -15,7 +15,7 @@ jobs:
       PROTOC_VERSION: "37.1"
       TASK_VERSION: v3.55.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/setup-go@v5
@@ -45,7 +45,7 @@ jobs:
     # The library supports an older Go than the integration tests need.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version: 1.26.x
