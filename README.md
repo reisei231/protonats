@@ -2,14 +2,17 @@
 
 Typed NATS services for Go, generated from Protobuf. One `buf generate` gives you:
 
-- unary RPC clients and servers over NATS request/reply;
+- unary and server streaming RPC clients and servers over NATS;
 - publishers and subscriptions for NATS Core events;
 - publishers and durable pull consumers for JetStream, with retries and a dead-letter stream;
-- the declaration of streams and consumers, which the application can create, verify or leave alone.
+- the declaration of streams and consumers, which the application can create, verify or leave alone;
+- on request an AsyncAPI document and tables of all subjects.
 
 Your code contains the business logic. There is no `Marshal`, `Subscribe` or `ConsumerConfig` to write.
 
-> **Status:** v0.1 is under development and has not been released. The API and the wire format may still change.
+> **Status:** everything planned for v1.0 is implemented, but v1.0.0 has not been released. Before the tag, the provisional
+> [extension numbers](docs/options.md#extension-numbers) have to be replaced by registered ones. From v1.0.0 on the
+> [compatibility policy](docs/compatibility.md) applies.
 
 ## Requirements
 
@@ -147,9 +150,18 @@ Settings change without regeneration:
 PROTONATS_SERVICES__BILLING_V1_BILLINGSERVICE__CONSUMERS__PROCESSORDER__CONCURRENCY=3 go run ./cmd/billing
 ```
 
+A subject can contain fields of the message: `subject: "orders.{tenant_id}.created"`, see
+[Options](docs/options.md#subject-templates).
+
+### 5. Stream responses
+
+`rpc Watch(WatchRequest) returns (stream Change);` gives the handler an `*rpc.ServerStream[*Change]` and the client an
+iterator, with flow control and detection of lost peers. See [Server streaming](docs/streaming.md).
+
 ### Importing the options in your own project
 
-The options are not in the Buf Schema Registry yet. Copy them from the Go module:
+The options are not in the Buf Schema Registry yet. `protonats init` from the [command line tool](docs/tools.md) copies them
+to `third_party` and writes the Buf configuration. The same by hand:
 
 ```sh
 mkdir -p third_party
@@ -174,8 +186,8 @@ types come from their Go module, so nothing is generated twice.
 | Version | Contents | State |
 |---|---|---|
 | v0.1 | Unary RPC, Core Pub/Sub, JetStream publish and pull consumers, options, topology (auto, validate, manual), YAML and ENV, middleware, retries, DLQ | implemented, not released |
-| v0.2 | Subject templates, CLI, AsyncAPI, `topology.json`, OpenTelemetry, Prometheus, slog | planned |
-| v1.0 | Server streaming, Protovalidate, health checks, stable API and protocol | planned |
+| v0.2 | Subject templates, CLI, AsyncAPI, `topology.json`, OpenTelemetry, Prometheus, slog | implemented, not released |
+| v1.0 | Server streaming, Protovalidate, health checks, stable API and protocol | implemented, not released |
 | v1.1 | JWT, rate limiting, circuit breaker, idempotency stores | planned |
 | later | Client and bidirectional streaming, outbox, inbox, service discovery | planned |
 
@@ -184,7 +196,8 @@ The generator reports an error with the file and the method when a contract asks
 ## Limitations
 
 - Delivery is at-least-once with JetStream and at-most-once with Core. Handlers have to tolerate duplicates.
-- Canceling an RPC stops the waiting, not necessarily the remote handler.
+- Streams use NATS Core: they end with an error when a message or a peer is lost and are not resumed.
+- Canceling a unary RPC stops the waiting, not necessarily the remote handler.
 - JetStream support covers streams, durable pull consumers and explicit acknowledgements. Push, ordered and ephemeral
   consumers, mirrors, sources and other stream settings are out of scope. Auto leaves unknown stream settings as they are.
 - Conflicts between contracts are found within one plugin invocation. Buf runs a plugin once per directory by default;
@@ -195,8 +208,10 @@ The generator reports an error with the file and the method when a contract asks
 ## Documentation
 
 [Go API](docs/api.md) · [Options](docs/options.md) · [Configuration](docs/configuration.md) ·
-[Delivery guarantees](docs/delivery.md) · [Topology](docs/topology.md) · [Errors](docs/errors.md) ·
-[Middleware](docs/middleware.md) · [Wire protocol](docs/wire-protocol.md) · [Testing](docs/testing.md)
+[Delivery guarantees](docs/delivery.md) · [Server streaming](docs/streaming.md) · [Topology](docs/topology.md) ·
+[Errors](docs/errors.md) · [Middleware](docs/middleware.md) ·
+[Logging, metrics, tracing, validation, health](docs/integrations.md) · [Tools](docs/tools.md) ·
+[Wire protocol](docs/wire-protocol.md) · [Compatibility](docs/compatibility.md) · [Testing](docs/testing.md)
 
 ## License
 

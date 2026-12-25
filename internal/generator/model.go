@@ -33,7 +33,8 @@ type eventModel struct {
 	msg       *protogen.Message
 	transport protonatsv1.Transport
 	stream    string
-	subject   string
+	subject   string // may be a template
+	pattern   string // what consumers subscribe to
 }
 
 type rpcModel struct {
@@ -245,7 +246,17 @@ func (b *builder) event(msg *protogen.Message, report bool) *eventModel {
 	if !ok {
 		return nil
 	}
-	e := &eventModel{msg: msg, transport: o.Transport, stream: o.Stream, subject: o.Subject}
+	e := &eventModel{msg: msg, transport: o.Transport, stream: o.Stream, subject: o.Subject, pattern: o.Subject}
+	var err error
+	if subject.IsTemplate(o.Subject) {
+		var t *subject.Template
+		if t, err = subject.ParseTemplate(o.Subject); err == nil {
+			e.pattern = t.Pattern()
+			err = t.Check(msg.Desc)
+		}
+	} else {
+		err = subject.ValidateLiteral(e.subject)
+	}
 	if e.transport == protonatsv1.Transport_TRANSPORT_UNSPECIFIED {
 		e.transport = protonatsv1.Transport_CORE
 		if o.Stream != "" {
@@ -255,7 +266,10 @@ func (b *builder) event(msg *protogen.Message, report bool) *eventModel {
 	if !report {
 		return e
 	}
-	b.check(msg.Desc, subject.ValidateLiteral(e.subject))
+	if err != nil {
+		b.check(msg.Desc, err)
+		return e
+	}
 	switch e.transport {
 	case protonatsv1.Transport_CORE:
 		if o.Stream != "" {
@@ -266,7 +280,7 @@ func (b *builder) event(msg *protogen.Message, report bool) *eventModel {
 			b.errorf(msg.Desc, "transport JETSTREAM requires stream")
 			break
 		}
-		b.captured(msg.Desc, "stream", o.Stream, e.subject)
+		b.captured(msg.Desc, "stream", o.Stream, e.pattern)
 	}
 	return e
 }
@@ -307,18 +321,19 @@ func (b *builder) service(s *protogen.Service) *serviceModel {
 		if isRPC && ro.Exclude {
 			continue
 		}
-		if d.IsStreamingClient() || d.IsStreamingServer() {
-			kind, when := "server streaming", "planned for v1.0"
-			if d.IsStreamingClient() {
-				kind, when = "client streaming", "planned after v1.1"
-				if d.IsStreamingServer() {
-					kind = "bidirectional streaming"
-				}
+		if d.IsStreamingClient() {
+			kind := "client streaming"
+			if d.IsStreamingServer() {
+				kind = "bidirectional streaming"
 			}
-			b.errorf(d, "%s is not supported (%s); leave the method out with option (protonats.v1.rpc) = {exclude: true}", kind, when)
+			b.errorf(d, "%s is not supported (planned after v1.1); leave the method out with option (protonats.v1.rpc) = {exclude: true}", kind)
 			continue
 		}
 		if isConsumer {
+			if d.IsStreamingServer() {
+				b.errorf(d, "a consumer must not return a stream")
+				continue
+			}
 			if c := b.consumer(method, co, o.QueueGroup); c != nil {
 				m.consumers = append(m.consumers, *c)
 			}
@@ -330,9 +345,14 @@ func (b *builder) service(s *protogen.Service) *serviceModel {
 		desc := rpc.MethodDescriptor{
 			Service: string(s.Desc.FullName()), Name: string(d.Name()),
 			Subject:    "rpc." + string(s.Desc.FullName()) + "." + string(d.Name()),
-			Idempotent: ro.Idempotent,
-			Settings:   config.Method{QueueGroup: o.QueueGroup, Timeout: timeout},
+			Idempotent: ro.Idempotent, ServerStreaming: d.IsStreamingServer(),
+			Settings: config.Method{QueueGroup: o.QueueGroup},
 		}
+		if !desc.ServerStreaming {
+			desc.Settings.Timeout = timeout
+		}
+		desc.Settings.StreamWindow = toInt(ro.StreamWindow)
+		desc.Settings.IdleTimeout = b.duration(d, "idle_timeout", ro.IdleTimeout)
 		if ro.Subject != nil {
 			desc.Subject = *ro.Subject
 		}
@@ -388,7 +408,7 @@ func (b *builder) consumer(method *protogen.Method, o *protonatsv1.ConsumerOptio
 			if transport != event.transport {
 				b.errorf(d, "transport %s differs from %s of event %s; such a binding needs its own subject", transport, event.transport, method.Input.Desc.FullName())
 			}
-			subjects = []string{event.subject}
+			subjects = []string{event.pattern}
 		}
 		if stream == "" && transport == event.transport {
 			stream = event.stream
@@ -596,6 +616,9 @@ func (b *builder) goNames(files []*fileModel) {
 		}
 		for _, e := range f.events {
 			n := e.msg.GoIdent.GoName
+			if e.pattern != e.subject {
+				claim(e.msg.Desc, n+"SubjectPattern")
+			}
 			claim(e.msg.Desc, n+"Subject", n+"Publisher", "New"+n+"Publisher", "Register"+n+"Handler")
 			if e.transport == protonatsv1.Transport_JETSTREAM {
 				claim(e.msg.Desc, "Register"+n+"ManualHandler")

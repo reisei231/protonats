@@ -60,11 +60,35 @@ func TestWireGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	params := StreamParams{Window: 64, Idle: 15 * time.Second}
+	open := nats.Header{HeaderStream: {FrameOpen}}
+	params.Write(open)
+	if err := WriteContext(context.Background(), open, "req-3"); err != nil {
+		t.Fatal(err)
+	}
+	accept := nats.Header{HeaderRequestID: {"req-3"}, HeaderStreamControl: {"_INBOX.ctl.s1"}}
+	params.Write(accept)
+	MarkFrame(accept, FrameAccept, "s1", 0)
+	frame := func(m *nats.Msg, kind string, seq uint64) *nats.Msg {
+		if m.Header == nil {
+			m.Header = nats.Header{}
+		}
+		MarkFrame(m.Header, kind, "s1", seq)
+		return m
+	}
 	for name, m := range map[string]*nats.Msg{
-		"request":  {Header: request, Data: body},
-		"event":    {Header: event, Data: body},
-		"response": SuccessResponse("req-1", body),
-		"error":    ErrorResponse("req-1", failure),
+		"stream-open":      {Header: open, Data: body},
+		"stream-accept":    {Header: accept},
+		"stream-data":      frame(&nats.Msg{Data: body}, FrameData, 1),
+		"stream-ack":       frame(&nats.Msg{}, FrameAck, 1),
+		"stream-heartbeat": frame(&nats.Msg{}, FrameHeartbeat, 1),
+		"stream-cancel":    frame(&nats.Msg{}, FrameCancel, 0),
+		"stream-end":       frame(SuccessResponse("req-3", nil), FrameEnd, 1),
+		"stream-end-error": frame(ErrorResponse("req-3", failure), FrameEnd, 1),
+		"request":          {Header: request, Data: body},
+		"event":            {Header: event, Data: body},
+		"response":         SuccessResponse("req-1", body),
+		"error":            ErrorResponse("req-1", failure),
 	} {
 		path := filepath.Join("testdata", name+".bin")
 		if *update {
@@ -153,5 +177,33 @@ func FuzzReadResponse(f *testing.F) {
 		if err != nil && status.CodeOf(err) == status.OK {
 			t.Fatal("an error claims success")
 		}
+	})
+}
+
+func TestStreamParams(t *testing.T) {
+	read := func(window, idle string) (StreamParams, error) {
+		return ReadStreamParams(nats.Header{HeaderStreamWindow: {window}, HeaderStreamIdle: {idle}})
+	}
+	if p, err := read("4000000000", "1"); err != nil || p.Window != MaxStreamWindow || p.Idle != MinStreamIdle {
+		t.Errorf("%+v %v", p, err)
+	}
+	if p, err := read("1", "4000000000"); err != nil || p.Window != 1 || p.Idle != MaxStreamIdle {
+		t.Errorf("%+v %v", p, err)
+	}
+	for _, c := range [][2]string{{"", "1"}, {"1", ""}, {"0", "1"}, {"1", "0"}, {"-1", "1"}, {"1", "x"}} {
+		if _, err := read(c[0], c[1]); err == nil {
+			t.Errorf("%q must be refused", c)
+		}
+	}
+}
+
+func FuzzReadStream(f *testing.F) {
+	f.Add("64", "15000", "1")
+	f.Fuzz(func(t *testing.T, window, idle, seq string) {
+		p, err := ReadStreamParams(nats.Header{HeaderStreamWindow: {window}, HeaderStreamIdle: {idle}})
+		if err == nil && (p.Window < 1 || p.Window > MaxStreamWindow || p.Idle < MinStreamIdle || p.Idle > MaxStreamIdle) {
+			t.Fatalf("parameters outside of the limits: %+v", p)
+		}
+		_, _ = ReadSeq(nats.Header{HeaderStreamSeq: {seq}})
 	})
 }

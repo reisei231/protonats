@@ -180,3 +180,119 @@ func RegisterSecondNATSServer(r rpc.Registrar, srv SecondNATSServer) {
 		},
 	})
 }
+
+// Subjects of the fixtures.v1.Counter methods.
+const (
+	Counter_Count_NATSSubject = "rpc.fixtures.v1.Counter.Count"
+	Counter_Slow_NATSSubject  = "rpc.fixtures.v1.Counter.Slow"
+	Counter_Last_NATSSubject  = "rpc.fixtures.v1.Counter.Last"
+)
+
+// CounterNATSDescriptor returns the protobuf declaration of fixtures.v1.Counter.
+func CounterNATSDescriptor() rpc.ServiceDescriptor {
+	return rpc.ServiceDescriptor{
+		Name: "fixtures.v1.Counter",
+		Methods: []rpc.MethodDescriptor{
+			{
+				Service:         "fixtures.v1.Counter",
+				Name:            "Count",
+				Subject:         Counter_Count_NATSSubject,
+				ServerStreaming: true,
+			},
+			{
+				Service:         "fixtures.v1.Counter",
+				Name:            "Slow",
+				Subject:         Counter_Slow_NATSSubject,
+				ServerStreaming: true,
+				Settings: config.Method{
+					Timeout:      new(2 * time.Second),
+					StreamWindow: new(4),
+					IdleTimeout:  new(300 * time.Millisecond),
+				},
+			},
+			{
+				Service: "fixtures.v1.Counter",
+				Name:    "Last",
+				Subject: Counter_Last_NATSSubject,
+				Settings: config.Method{
+					Timeout: new(1 * time.Second),
+				},
+			},
+		},
+	}
+}
+
+// CounterNATSClient calls fixtures.v1.Counter over NATS.
+type CounterNATSClient interface {
+	// Count sends the numbers of the range.
+	Count(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*rpc.ClientStream[*Number], error)
+	Slow(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*rpc.ClientStream[*Number], error)
+	Last(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*Number, error)
+}
+
+type counterNATSClient struct {
+	caller rpc.Caller
+	desc   rpc.ServiceDescriptor
+}
+
+// NewCounterNATSClient returns a client that calls through caller, normally an *rpc.Client.
+func NewCounterNATSClient(caller rpc.Caller) CounterNATSClient {
+	desc := CounterNATSDescriptor()
+	caller.DeclareService(desc)
+	return &counterNATSClient{caller: caller, desc: desc}
+}
+
+func (c *counterNATSClient) Count(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*rpc.ClientStream[*Number], error) {
+	return rpc.OpenStream(ctx, c.caller, c.desc.Methods[0], in, func() *Number { return new(Number) }, opts...)
+}
+
+func (c *counterNATSClient) Slow(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*rpc.ClientStream[*Number], error) {
+	return rpc.OpenStream(ctx, c.caller, c.desc.Methods[1], in, func() *Number { return new(Number) }, opts...)
+}
+
+func (c *counterNATSClient) Last(ctx context.Context, in *CountRequest, opts ...rpc.CallOption) (*Number, error) {
+	out := new(Number)
+	if err := c.caller.Call(ctx, c.desc.Methods[2], in, out, opts...); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CounterNATSServer implements the RPC methods of fixtures.v1.Counter.
+type CounterNATSServer interface {
+	// Count sends the numbers of the range.
+	Count(ctx context.Context, in *CountRequest, stream *rpc.ServerStream[*Number]) error
+	Slow(ctx context.Context, in *CountRequest, stream *rpc.ServerStream[*Number]) error
+	Last(ctx context.Context, in *CountRequest) (*Number, error)
+}
+
+// UnimplementedCounterNATSServer may be embedded to stay compatible with methods added later.
+type UnimplementedCounterNATSServer struct{}
+
+// Count returns an Unimplemented error.
+func (UnimplementedCounterNATSServer) Count(context.Context, *CountRequest, *rpc.ServerStream[*Number]) error {
+	return status.New(status.Unimplemented, "method Count is not implemented")
+}
+
+// Slow returns an Unimplemented error.
+func (UnimplementedCounterNATSServer) Slow(context.Context, *CountRequest, *rpc.ServerStream[*Number]) error {
+	return status.New(status.Unimplemented, "method Slow is not implemented")
+}
+
+// Last returns an Unimplemented error.
+func (UnimplementedCounterNATSServer) Last(context.Context, *CountRequest) (*Number, error) {
+	return nil, status.New(status.Unimplemented, "method Last is not implemented")
+}
+
+// RegisterCounterNATSServer registers srv with an *rpc.Server or a *protonats.App.
+func RegisterCounterNATSServer(r rpc.Registrar, srv CounterNATSServer) {
+	desc := CounterNATSDescriptor()
+	r.RegisterService(rpc.Service{
+		Descriptor: desc,
+		Methods: []rpc.Method{
+			rpc.NewServerStreamMethod(desc.Methods[0], func() *CountRequest { return new(CountRequest) }, srv.Count),
+			rpc.NewServerStreamMethod(desc.Methods[1], func() *CountRequest { return new(CountRequest) }, srv.Slow),
+			rpc.NewMethod(desc.Methods[2], func() *CountRequest { return new(CountRequest) }, srv.Last),
+		},
+	})
+}

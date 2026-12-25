@@ -13,7 +13,7 @@ func Validate(s string) error {
 		return errors.New("subject is empty")
 	}
 	if strings.ContainsAny(s, "{}") {
-		return fmt.Errorf("subject %q is a template; dynamic subjects are planned for v0.2", s)
+		return fmt.Errorf("subject %q is a template; only the subject of an event may have field references, subscribe with wildcards", s)
 	}
 	for _, r := range s {
 		if r <= ' ' || r == 0x7f {

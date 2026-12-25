@@ -1,0 +1,10 @@
+NATS/1.0
+Protonats-Correlation-Id: req-3
+Protonats-Request-Id: req-3
+Protonats-Stream: open
+Protonats-Stream-Idle-Timeout: 15000
+Protonats-Stream-Window: 64
+Protonats-Version: 1
+
+
+42

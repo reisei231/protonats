@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,6 +29,7 @@ type Server struct {
 	resolver *config.Resolver
 	opts     config.Server
 	chain    []middleware.UnaryServer
+	streamed []middleware.StreamServer
 	onError  middleware.ErrorHandler
 
 	mu       sync.Mutex
@@ -39,6 +41,8 @@ type Server struct {
 	base       context.Context
 	cancel     context.CancelFunc
 	wg         sync.WaitGroup
+
+	streams streamSet
 }
 
 // ServerOption configures a Server.
@@ -60,7 +64,19 @@ func WithMaxTimeout(d time.Duration) ServerOption {
 	return func(s *Server) { s.opts.MaxTimeout = &d }
 }
 
-// WithServerMiddleware appends server middleware. Panic recovery is always
+// WithMaxStreams limits open server streams. Further ones are refused with
+// ResourceExhausted. Streams do not count towards the concurrency.
+func WithMaxStreams(n int) ServerOption {
+	return func(s *Server) { s.opts.MaxStreams = &n }
+}
+
+// WithStreamServerMiddleware appends middleware for server streaming methods.
+// Panic recovery is always installed around the chain.
+func WithStreamServerMiddleware(m ...middleware.StreamServer) ServerOption {
+	return func(s *Server) { s.streamed = append(s.streamed, m...) }
+}
+
+// WithServerMiddleware appends middleware for unary methods. Panic recovery is always
 // installed around the chain.
 func WithServerMiddleware(m ...middleware.UnaryServer) ServerOption {
 	return func(s *Server) { s.chain = append(s.chain, m...) }
@@ -165,6 +181,7 @@ type endpoint struct {
 	cfg    MethodConfig
 	info   middleware.RPCInfo
 	call   middleware.UnaryHandler
+	open   middleware.StreamHandler
 	limits [2]*limiter // service, server
 }
 
@@ -182,7 +199,13 @@ func (s *Server) Start(ctx context.Context) error {
 		return fmt.Errorf("protonats/rpc: %w", err)
 	}
 	s.base, s.cancel = context.WithCancel(context.WithoutCancel(ctx))
+	if slices.ContainsFunc(endpoints, func(e *endpoint) bool { return e.stream != nil }) {
+		err = s.streams.listen(s.nc)
+	}
 	for _, e := range endpoints {
+		if err != nil {
+			break
+		}
 		if err = s.subs.Add(s.nc, e.info.Subject, e.cfg.QueueGroup, func(m *nats.Msg) { s.receive(e, m) }); err != nil {
 			err = fmt.Errorf("subscribe to %s: %w", e.info.Subject, err)
 			break
@@ -192,6 +215,7 @@ func (s *Server) Start(ctx context.Context) error {
 		err = natsutil.Flush(ctx, s.nc)
 	}
 	if err != nil {
+		s.streams.close()
 		s.subs.Unsubscribe()
 		s.subs = natsutil.Subs{}
 		s.cancel()
@@ -225,6 +249,10 @@ func (s *Server) endpoints() ([]*endpoint, error) {
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
 	}
+	s.streams.init(config.Or(first(s.opts.MaxStreams, g.Server.MaxStreams), config.DefaultMaxStreams))
+	if s.streams.limit < 1 {
+		return nil, errors.New("max_streams must be at least 1")
+	}
 	var out []*endpoint
 	owner := map[string]string{}
 	for _, svc := range s.services {
@@ -242,11 +270,7 @@ func (s *Server) endpoints() ([]*endpoint, error) {
 		for _, m := range svc.Methods {
 			d := m.Descriptor
 			full := name + "/" + d.Name
-			ms, err := s.resolver.Method(name, d.Name, d.Settings)
-			if err != nil {
-				return nil, err
-			}
-			cfg, err := d.Effective(ms)
+			cfg, err := d.resolve(s.resolver)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", full, err)
 			}
@@ -255,12 +279,15 @@ func (s *Server) endpoints() ([]*endpoint, error) {
 			}
 			owner[d.Subject] = full
 			info := middleware.RPCInfo{Service: name, Method: d.Name, Subject: d.Subject}
-			chain := append([]middleware.UnaryServer{middleware.RecoverServer()}, s.chain...)
-			out = append(out, &endpoint{
-				Method: m, cfg: cfg, info: info,
-				call:   middleware.ChainUnary(info, chain, m.handle),
-				limits: [2]*limiter{own, global},
-			})
+			e := &endpoint{Method: m, cfg: cfg, info: info, limits: [2]*limiter{own, global}}
+			if m.stream != nil {
+				chain := append([]middleware.StreamServer{middleware.RecoverStreamServer()}, s.streamed...)
+				e.open = middleware.ChainStreamServer(info, chain, m.stream)
+			} else {
+				chain := append([]middleware.UnaryServer{middleware.RecoverServer()}, s.chain...)
+				e.call = middleware.ChainUnary(info, chain, m.handle)
+			}
+			out = append(out, e)
 		}
 	}
 	return out, nil
@@ -273,6 +300,10 @@ func (s *Server) receive(e *endpoint, m *nats.Msg) {
 		return
 	}
 	received := time.Now()
+	if opening := m.Header.Get(protocol.HeaderStream) != ""; opening || e.stream != nil {
+		s.receiveStream(e, m, received, opening)
+		return
+	}
 	if !e.limits[0].admit() {
 		s.reject(e, m)
 		return
@@ -290,29 +321,41 @@ func (s *Server) receive(e *endpoint, m *nats.Msg) {
 }
 
 func (s *Server) reject(e *endpoint, m *nats.Msg) {
+	s.refuse(e, m, status.New(status.ResourceExhausted, "server is overloaded"))
+}
+
+// refuse answers a request without running its handler.
+func (s *Server) refuse(e *endpoint, m *nats.Msg, err *status.Error) {
 	id := ""
 	if ctx, err := protocol.ReadContext(s.base, m.Header); err == nil {
 		id = metadata.CallFrom(ctx).RequestID
 	}
-	s.respond(s.base, e, m, protocol.ErrorResponse(id, status.New(status.ResourceExhausted, "server is overloaded")))
+	s.respond(s.base, e, m, protocol.ErrorResponse(id, err))
 }
 
-func (s *Server) serve(e *endpoint, m *nats.Msg, received time.Time) {
+// accept reads the headers of a request, or answers it with an error.
+func (s *Server) accept(e *endpoint, m *nats.Msg) (_ context.Context, budget time.Duration, ok bool) {
 	ctx, err := protocol.ReadContext(s.base, m.Header)
-	id := metadata.CallFrom(ctx).RequestID
+	if err == nil {
+		budget, err = protocol.ReadTimeout(m.Header)
+	}
 	if err != nil {
 		code := status.InvalidArgument
 		if errors.Is(err, protocol.ErrVersion) {
 			code = status.Unimplemented
 		}
-		s.respond(ctx, e, m, protocol.ErrorResponse(id, status.New(code, err.Error())))
+		s.respond(ctx, e, m, protocol.ErrorResponse(metadata.CallFrom(ctx).RequestID, status.New(code, err.Error())))
+		return nil, 0, false
+	}
+	return ctx, budget, true
+}
+
+func (s *Server) serve(e *endpoint, m *nats.Msg, received time.Time) {
+	ctx, budget, ok := s.accept(e, m)
+	if !ok {
 		return
 	}
-	budget, err := protocol.ReadTimeout(m.Header)
-	if err != nil {
-		s.respond(ctx, e, m, protocol.ErrorResponse(id, status.New(status.InvalidArgument, err.Error())))
-		return
-	}
+	id := metadata.CallFrom(ctx).RequestID
 	if budget == 0 {
 		budget = e.cfg.Timeout
 	}
@@ -323,15 +366,20 @@ func (s *Server) serve(e *endpoint, m *nats.Msg, received time.Time) {
 
 	body, err := s.invoke(ctx, e, m.Data)
 	if err != nil {
-		pub := status.Public(err)
-		switch pub.Code() {
-		case status.Internal, status.Unknown, status.DataLoss:
-			s.report(ctx, e, err)
-		}
-		s.respond(ctx, e, m, protocol.ErrorResponse(id, pub))
+		s.respond(ctx, e, m, protocol.ErrorResponse(id, s.public(ctx, e, err)))
 		return
 	}
 	s.respond(ctx, e, m, protocol.SuccessResponse(id, body))
+}
+
+// public reports an internal error and returns what the client may see.
+func (s *Server) public(ctx context.Context, e *endpoint, err error) *status.Error {
+	pub := status.Public(err)
+	switch pub.Code() {
+	case status.Internal, status.Unknown, status.DataLoss:
+		s.report(ctx, e, err)
+	}
+	return pub
 }
 
 func (s *Server) invoke(ctx context.Context, e *endpoint, data []byte) ([]byte, error) {
@@ -377,9 +425,11 @@ func (s *Server) report(ctx context.Context, e *endpoint, err error) {
 	s.onError(ctx, &middleware.HandlerError{Service: e.info.Service, Method: e.info.Method, Subject: e.info.Subject, Err: err})
 }
 
-// Stop stops accepting requests and waits for accepted ones. When ctx ends
-// first, handler contexts are canceled and ctx.Err is returned without waiting
-// for handlers that ignore cancellation. Stop is safe to call repeatedly.
+// Stop stops accepting requests and waits for accepted ones, including open
+// streams, whose handlers can watch ServerStream.Draining. When ctx ends first,
+// open streams end with Unavailable, handler contexts are canceled and ctx.Err
+// is returned without waiting for handlers that ignore cancellation. Stop is
+// safe to call repeatedly.
 func (s *Server) Stop(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -388,6 +438,8 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 	s.state = 2
 	defer s.cancel()
+	defer s.streams.close()
+	s.streams.drain()
 	if err := s.subs.Drain(ctx); err != nil {
 		return err
 	}

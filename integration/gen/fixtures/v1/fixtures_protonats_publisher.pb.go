@@ -49,6 +49,46 @@ func (p *PingPublisher) Publish(ctx context.Context, event *Ping, opts ...pubsub
 	return p.p.Publish(ctx, event, opts...)
 }
 
+// MovedSubject is the subject template of fixtures.v1.Moved events. The publisher
+// replaces the references with the fields of the event.
+const MovedSubject = "fix.js.moved.{region}.{task.id}.{level}"
+
+// MovedSubjectPattern matches the subjects of all fixtures.v1.Moved events.
+const MovedSubjectPattern = "fix.js.moved.*.*.*"
+
+// MovedPublisher publishes fixtures.v1.Moved events to the FIX stream.
+type MovedPublisher struct{ p *jetstream.Publisher }
+
+// NewMovedPublisher returns a publisher that is safe for concurrent use.
+func NewMovedPublisher(js jetstream1.JetStream, opts ...jetstream.PublisherOption) *MovedPublisher {
+	return &MovedPublisher{jetstream.NewPublisher(js, "FIX", MovedSubject, opts...)}
+}
+
+// Publish returns after the stream has confirmed the event.
+func (p *MovedPublisher) Publish(ctx context.Context, event *Moved, opts ...jetstream.PublishOption) (*jetstream1.PubAck, error) {
+	return p.p.Publish(ctx, event, opts...)
+}
+
+// SeenSubject is the subject template of fixtures.v1.Seen events. The publisher
+// replaces the references with the fields of the event.
+const SeenSubject = "fix.seen.{by}"
+
+// SeenSubjectPattern matches the subjects of all fixtures.v1.Seen events.
+const SeenSubjectPattern = "fix.seen.*"
+
+// SeenPublisher publishes fixtures.v1.Seen events over NATS Core.
+type SeenPublisher struct{ p *pubsub.Publisher }
+
+// NewSeenPublisher returns a publisher that is safe for concurrent use.
+func NewSeenPublisher(nc *nats_go.Conn, opts ...pubsub.PublisherOption) *SeenPublisher {
+	return &SeenPublisher{pubsub.NewPublisher(nc, SeenSubject, opts...)}
+}
+
+// Publish sends the event. Core NATS does not confirm delivery.
+func (p *SeenPublisher) Publish(ctx context.Context, event *Seen, opts ...pubsub.PublishOption) error {
+	return p.p.Publish(ctx, event, opts...)
+}
+
 // Worker_Do_Publisher publishes events for the fixtures.v1.Worker.Do consumer.
 type Worker_Do_Publisher struct{ p *jetstream.Publisher }
 

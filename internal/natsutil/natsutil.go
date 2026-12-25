@@ -3,6 +3,8 @@ package natsutil
 
 import (
 	"context"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,4 +94,21 @@ func Wait(ctx context.Context, wg *sync.WaitGroup) error {
 // Limit sets the pending limits of the subscription added last.
 func (s *Subs) Limit(msgs, bytes int) error {
 	return s.subs[len(s.subs)-1].SetPendingLimits(msgs, bytes)
+}
+
+// Redact removes the credentials of a server list from text.
+func Redact(text, rawURL string) string {
+	for part := range strings.SplitSeq(rawURL, ",") {
+		part = strings.TrimSpace(part)
+		if _, rest, ok := strings.Cut(part, "://"); ok && strings.Contains(rest, "@") {
+			info := rest[:strings.LastIndex(rest, "@")]
+			text = strings.ReplaceAll(text, info, "***")
+			if u, err := url.Parse(part); err == nil && u.User != nil {
+				if p, set := u.User.Password(); set && p != "" {
+					text = strings.ReplaceAll(text, p, "***")
+				}
+			}
+		}
+	}
+	return text
 }

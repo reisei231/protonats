@@ -31,7 +31,7 @@ extend google.protobuf.ServiceOptions {
 }
 
 extend google.protobuf.MethodOptions {
-  // Customizes a unary RPC. Not needed for the defaults.
+  // Customizes an RPC. Not needed for the defaults.
   optional RpcOptions rpc = 50934;
   // Turns a method into an event consumer.
   optional ConsumerOptions consumer = 50935;
@@ -121,7 +121,10 @@ message EventOptions {
   Transport transport = 1;
   // Required for JETSTREAM.
   string stream = 2;
-  // A literal subject, without wildcards.
+  // Subject of the event, without wildcards. A token may refer to a field of
+  // the message: "orders.{tenant_id}.{customer.id}.created". The field has to
+  // be a singular string, integer, bool or enum. Consumers subscribe to
+  // "orders.*.*.created" by default.
   string subject = 3;
 }
 
@@ -134,11 +137,12 @@ message ServiceOptions {
   optional string queue_group = 2;
   // Maximum number of concurrently running RPC handlers of this service.
   optional int32 concurrency = 3;
-  // Default RPC timeout.
+  // Default timeout of unary methods. A stream is limited only by its own
+  // timeout.
   google.protobuf.Duration timeout = 4;
 }
 
-// RpcOptions customizes a unary RPC.
+// RpcOptions customizes a unary or a server streaming RPC.
 message RpcOptions {
   // Leaves the method out of the Protonats output.
   bool exclude = 1;
@@ -147,8 +151,15 @@ message RpcOptions {
   // Declares that repeating the call is harmless. It is a promise made by the
   // author of the service; Protonats does not deduplicate calls.
   bool idempotent = 4;
-  // Requires idempotent.
+  // Requires idempotent. Unary methods only.
   RetryPolicy retry = 5;
+  // Server streaming only: how many messages may be on their way or waiting for
+  // the receiver. Bounds the memory of the client.
+  optional int32 stream_window = 6;
+  // Server streaming only: a side that hears nothing from the other one for
+  // this long ends the stream. Heartbeats are sent three times as often, so a
+  // stream without messages stays open.
+  google.protobuf.Duration idle_timeout = 7;
 }
 
 // RetryPolicy controls client-side RPC retries.

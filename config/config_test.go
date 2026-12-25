@@ -115,3 +115,19 @@ func TestCheck(t *testing.T) {
 		t.Errorf("bad value must be reported without repeating it: %v", err)
 	}
 }
+
+// A service-wide timeout is meant for unary calls and must not end streams.
+func TestStreamMethodTimeout(t *testing.T) {
+	r := NewResolver().AddCode(&Config{Services: map[string]Service{"s": {
+		Timeout: new(time.Second), QueueGroup: new("q"), Methods: map[string]Method{"Own": {Timeout: new(time.Minute)}},
+	}}})
+	for method, want := range map[string]time.Duration{"Other": 0, "Own": time.Minute} {
+		m, err := r.StreamMethod("s", method, Method{})
+		if err != nil || Or(m.Timeout, 0) != want || Or(m.QueueGroup, "") != "q" {
+			t.Errorf("%s: %+v %v", method, m, err)
+		}
+	}
+	if m, _ := r.Method("s", "Other", Method{}); Or(m.Timeout, 0) != time.Second {
+		t.Error("unary methods must keep the service timeout")
+	}
+}

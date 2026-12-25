@@ -1,0 +1,8 @@
+NATS/1.0
+Protonats-Request-Id: req-3
+Protonats-Status: 0
+Protonats-Stream: end
+Protonats-Stream-Id: s1
+Protonats-Stream-Seq: 1
+Protonats-Version: 1
+

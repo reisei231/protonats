@@ -49,6 +49,37 @@ message Task {
   string id = 1;
 }
 
+// Moved has a subject built from its fields.
+message Moved {
+  option (protonats.v1.event) = {
+    stream: "FIX"
+    subject: "fix.js.moved.{region}.{task.id}.{level}"
+  };
+  enum Region {
+    REGION_UNSPECIFIED = 0;
+    REGION_NORTH = 1;
+  }
+  Region region = 1;
+  Task task = 2;
+  optional int64 level = 3;
+}
+
+// Seen is the Core counterpart of Moved.
+message Seen {
+  option (protonats.v1.event) = {subject: "fix.seen.{by}"};
+  string by = 1;
+}
+
+message CountRequest {
+  int32 from = 1;
+  int32 to = 2;
+}
+
+message Number {
+  int32 value = 1;
+  bytes padding = 2;
+}
+
 // Echo is served by gRPC and Protonats at the same time.
 service Echo {
   rpc Say(Outer) returns (Outer) {
@@ -75,6 +106,23 @@ service Internal {
 
 service Second {
   rpc Say(Task) returns (Task);
+}
+
+// Counter returns streams.
+service Counter {
+  option (protonats.v1.service) = {
+    timeout: {seconds: 1}
+  };
+  // Count sends the numbers of the range.
+  rpc Count(CountRequest) returns (stream Number);
+  rpc Slow(CountRequest) returns (stream Number) {
+    option (protonats.v1.rpc) = {
+      timeout: {seconds: 2}
+      stream_window: 4
+      idle_timeout: {nanos: 300000000}
+    };
+  }
+  rpc Last(CountRequest) returns (Number);
 }
 
 service Worker {
@@ -126,5 +174,12 @@ service Worker {
       queue_group: ""
       concurrency: 4
     };
+  }
+}
+
+service Mover {
+  // Move inherits the wildcard subject of the event.
+  rpc Move(Moved) returns (google.protobuf.Empty) {
+    option (protonats.v1.consumer) = {durable: "move"};
   }
 }

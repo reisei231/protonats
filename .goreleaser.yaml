@@ -9,6 +9,24 @@ builds:
     flags: [-trimpath]
     ldflags: ['-s -w -X main.version=v{{.Version}}']
     mod_timestamp: '{{.CommitTimestamp}}'
+  - id: protoc-gen-protonats-asyncapi
+    main: ./cmd/protoc-gen-protonats-asyncapi
+    binary: protoc-gen-protonats-asyncapi
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ['-s -w -X main.version=v{{.Version}}']
+    mod_timestamp: '{{.CommitTimestamp}}'
+  - id: protonats
+    main: ./cmd/protonats
+    binary: protonats
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ['-s -w -X main.version=v{{.Version}}']
+    mod_timestamp: '{{.CommitTimestamp}}'
 archives:
   - formats: [tar.gz]
     format_overrides:

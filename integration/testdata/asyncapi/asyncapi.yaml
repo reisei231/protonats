@@ -1,0 +1,774 @@
+asyncapi: 3.0.0
+channels:
+  billing.v1.BillingService.GetInvoice:
+    address: billing.invoice.get
+    messages:
+      request:
+        $ref: '#/components/messages/billing.v1.GetInvoiceRequest'
+    title: 'Requests: billing.v1.GetInvoiceRequest'
+  billing.v1.BillingService.GetInvoice.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/billing.v1.Invoice'
+    title: 'Responses: billing.v1.Invoice'
+  billing.v1.BillingService.Rebuild:
+    address: billing.rebuild
+    messages:
+      billing.v1.RebuildIndex:
+        $ref: '#/components/messages/billing.v1.RebuildIndex.event'
+  fixtures.v1.Counter.Count:
+    address: rpc.fixtures.v1.Counter.Count
+    messages:
+      request:
+        $ref: '#/components/messages/fixtures.v1.CountRequest'
+    title: 'Requests: fixtures.v1.CountRequest'
+  fixtures.v1.Counter.Count.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/fixtures.v1.Number'
+    title: 'Responses: fixtures.v1.Number'
+  fixtures.v1.Counter.Last:
+    address: rpc.fixtures.v1.Counter.Last
+    messages:
+      request:
+        $ref: '#/components/messages/fixtures.v1.CountRequest'
+    title: 'Requests: fixtures.v1.CountRequest'
+  fixtures.v1.Counter.Last.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/fixtures.v1.Number'
+    title: 'Responses: fixtures.v1.Number'
+  fixtures.v1.Counter.Slow:
+    address: rpc.fixtures.v1.Counter.Slow
+    messages:
+      request:
+        $ref: '#/components/messages/fixtures.v1.CountRequest'
+    title: 'Requests: fixtures.v1.CountRequest'
+  fixtures.v1.Counter.Slow.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/fixtures.v1.Number'
+    title: 'Responses: fixtures.v1.Number'
+  fixtures.v1.Echo.Clear:
+    address: rpc.fixtures.v1.Echo.Clear
+    messages:
+      request:
+        $ref: '#/components/messages/google.protobuf.Empty'
+    title: 'Requests: google.protobuf.Empty'
+  fixtures.v1.Echo.Clear.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/google.protobuf.Empty'
+    title: 'Responses: google.protobuf.Empty'
+  fixtures.v1.Echo.Say:
+    address: rpc.fixtures.v1.Echo.Say
+    messages:
+      request:
+        $ref: '#/components/messages/fixtures.v1.Outer'
+    title: 'Requests: fixtures.v1.Outer'
+  fixtures.v1.Echo.Say.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/fixtures.v1.Outer'
+    title: 'Responses: fixtures.v1.Outer'
+  fixtures.v1.Moved:
+    address: fix.js.moved.{region}.{task_id}.{level}
+    messages:
+      fixtures.v1.Moved:
+        $ref: '#/components/messages/fixtures.v1.Moved.event'
+    parameters:
+      level:
+        description: Field level of the message, without dots, wildcards and whitespace.
+        location: $message.payload#/level
+      region:
+        description: Field region of the message, without dots, wildcards and whitespace.
+        location: $message.payload#/region
+      task_id:
+        description: Field task.id of the message, without dots, wildcards and whitespace.
+        location: $message.payload#/task/id
+  fixtures.v1.Outer.Happened:
+    address: fix.js.happened
+    messages:
+      fixtures.v1.Outer.Happened:
+        $ref: '#/components/messages/fixtures.v1.Outer.Happened.event'
+  fixtures.v1.Ping:
+    address: fix.core.ping
+    messages:
+      fixtures.v1.Ping:
+        $ref: '#/components/messages/fixtures.v1.Ping.event'
+  fixtures.v1.Second.Say:
+    address: rpc.fixtures.v1.Second.Say
+    messages:
+      request:
+        $ref: '#/components/messages/fixtures.v1.Task'
+    title: 'Requests: fixtures.v1.Task'
+  fixtures.v1.Second.Say.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/fixtures.v1.Task'
+    title: 'Responses: fixtures.v1.Task'
+  fixtures.v1.Seen:
+    address: fix.seen.{by}
+    messages:
+      fixtures.v1.Seen:
+        $ref: '#/components/messages/fixtures.v1.Seen.event'
+    parameters:
+      by:
+        description: Field by of the message, without dots, wildcards and whitespace.
+        location: $message.payload#/by
+  fixtures.v1.Worker.Do:
+    address: fix.js.task
+    messages:
+      fixtures.v1.Task:
+        $ref: '#/components/messages/fixtures.v1.Task.event'
+  fixtures.v1.Worker.Everything:
+    address: fix.core.*
+    description: The address is a NATS subscription with wildcards.
+    messages:
+      fixtures.v1.Ping:
+        $ref: '#/components/messages/fixtures.v1.Ping.event'
+  fixtures.v1.Worker.Retry.1:
+    address: fix.js.retry.*
+    description: The address is a NATS subscription with wildcards.
+    messages:
+      fixtures.v1.Task:
+        $ref: '#/components/messages/fixtures.v1.Task.event'
+  fixtures.v1.Worker.Retry.2:
+    address: fix.js.again
+    messages:
+      fixtures.v1.Task:
+        $ref: '#/components/messages/fixtures.v1.Task.event'
+  fixtures.v1.Worker.Scheduled:
+    address: fix.js.scheduled
+    messages:
+      fixtures.v1.Task:
+        $ref: '#/components/messages/fixtures.v1.Task.event'
+  orders.v1.OrderCreated:
+    address: orders.events.created
+    messages:
+      orders.v1.OrderCreated:
+        $ref: '#/components/messages/orders.v1.OrderCreated.event'
+  orders.v1.OrderViewed:
+    address: orders.viewed
+    messages:
+      orders.v1.OrderViewed:
+        $ref: '#/components/messages/orders.v1.OrderViewed.event'
+  users.v1.UserService.GetUser:
+    address: rpc.users.v1.UserService.GetUser
+    messages:
+      request:
+        $ref: '#/components/messages/users.v1.GetUserRequest'
+    title: 'Requests: users.v1.GetUserRequest'
+  users.v1.UserService.GetUser.reply:
+    address: null
+    description: The reply subject of the request, an inbox created by the client.
+    messages:
+      response:
+        $ref: '#/components/messages/users.v1.User'
+    title: 'Responses: users.v1.User'
+components:
+  messages:
+    billing.v1.GetInvoiceRequest:
+      name: billing.v1.GetInvoiceRequest
+      payload:
+        $ref: '#/components/schemas/billing.v1.GetInvoiceRequest'
+    billing.v1.Invoice:
+      name: billing.v1.Invoice
+      payload:
+        $ref: '#/components/schemas/billing.v1.Invoice'
+    billing.v1.RebuildIndex.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: billing.v1.RebuildIndex
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: billing.v1.RebuildIndex
+      payload:
+        $ref: '#/components/schemas/billing.v1.RebuildIndex'
+    fixtures.v1.CountRequest:
+      name: fixtures.v1.CountRequest
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.CountRequest'
+    fixtures.v1.Moved.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      description: Moved has a subject built from its fields.
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: fixtures.v1.Moved
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: fixtures.v1.Moved
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Moved'
+    fixtures.v1.Number:
+      name: fixtures.v1.Number
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Number'
+    fixtures.v1.Outer:
+      name: fixtures.v1.Outer
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Outer'
+    fixtures.v1.Outer.Happened.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      description: Nested event with presence.
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: fixtures.v1.Outer.Happened
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: fixtures.v1.Outer.Happened
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Outer.Happened'
+    fixtures.v1.Ping.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: fixtures.v1.Ping
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: fixtures.v1.Ping
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Ping'
+    fixtures.v1.Seen.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      description: Seen is the Core counterpart of Moved.
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: fixtures.v1.Seen
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: fixtures.v1.Seen
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Seen'
+    fixtures.v1.Task:
+      name: fixtures.v1.Task
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Task'
+    fixtures.v1.Task.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: fixtures.v1.Task
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: fixtures.v1.Task
+      payload:
+        $ref: '#/components/schemas/fixtures.v1.Task'
+    google.protobuf.Empty:
+      name: google.protobuf.Empty
+      payload:
+        $ref: '#/components/schemas/google.protobuf.Empty'
+    orders.v1.OrderCreated.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      description: OrderCreated is stored in the ORDERS stream.
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: orders.v1.OrderCreated
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: orders.v1.OrderCreated
+      payload:
+        $ref: '#/components/schemas/orders.v1.OrderCreated'
+    orders.v1.OrderViewed.event:
+      correlationId:
+        location: $message.header#/Protonats-Correlation-Id
+      description: OrderViewed is a transient event without delivery guarantees.
+      headers:
+        properties:
+          Protonats-Correlation-Id:
+            type: string
+          Protonats-Message-Type:
+            const: orders.v1.OrderViewed
+            type: string
+          Protonats-Request-Id:
+            type: string
+          Protonats-Version:
+            const: "1"
+            type: string
+        type: object
+      name: orders.v1.OrderViewed
+      payload:
+        $ref: '#/components/schemas/orders.v1.OrderViewed'
+    users.v1.GetUserRequest:
+      name: users.v1.GetUserRequest
+      payload:
+        $ref: '#/components/schemas/users.v1.GetUserRequest'
+    users.v1.User:
+      name: users.v1.User
+      payload:
+        $ref: '#/components/schemas/users.v1.User'
+  schemas:
+    billing.v1.GetInvoiceRequest:
+      properties:
+        id:
+          type: string
+      type: object
+    billing.v1.Invoice:
+      properties:
+        id:
+          type: string
+      type: object
+    billing.v1.RebuildIndex:
+      properties:
+        tenantId:
+          type: string
+      type: object
+    fixtures.v1.CountRequest:
+      properties:
+        from:
+          format: int32
+          type: integer
+        to:
+          format: int32
+          type: integer
+      type: object
+    fixtures.v1.Moved:
+      description: Moved has a subject built from its fields.
+      properties:
+        level:
+          format: int64
+          type: string
+        region:
+          allOf:
+            - $ref: '#/components/schemas/fixtures.v1.Moved.Region'
+        task:
+          allOf:
+            - $ref: '#/components/schemas/fixtures.v1.Task'
+      type: object
+    fixtures.v1.Moved.Region:
+      enum:
+        - REGION_UNSPECIFIED
+        - REGION_NORTH
+      type: string
+    fixtures.v1.Number:
+      properties:
+        padding:
+          contentEncoding: base64
+          type: string
+        value:
+          format: int32
+          type: integer
+      type: object
+    fixtures.v1.Outer:
+      properties:
+        text:
+          type: string
+      type: object
+    fixtures.v1.Outer.Happened:
+      description: Nested event with presence.
+      properties:
+        "n":
+          format: int32
+          type: integer
+      type: object
+    fixtures.v1.Ping:
+      properties:
+        "n":
+          format: int32
+          type: integer
+      type: object
+    fixtures.v1.Seen:
+      description: Seen is the Core counterpart of Moved.
+      properties:
+        by:
+          type: string
+      type: object
+    fixtures.v1.Task:
+      properties:
+        id:
+          type: string
+      type: object
+    google.protobuf.Empty:
+      type: object
+    orders.v1.OrderCreated:
+      description: OrderCreated is stored in the ORDERS stream.
+      properties:
+        orderId:
+          type: string
+        tenantId:
+          type: string
+      type: object
+    orders.v1.OrderViewed:
+      description: OrderViewed is a transient event without delivery guarantees.
+      properties:
+        orderId:
+          type: string
+      type: object
+    users.v1.GetUserRequest:
+      properties:
+        id:
+          type: string
+      type: object
+    users.v1.User:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      type: object
+defaultContentType: application/protobuf
+info:
+  description: Generated by protoc-gen-protonats-asyncapi. Messages are encoded as binary protobuf; the schemas show their ProtoJSON mapping.
+  title: Protonats fixtures
+  version: 1.0.0
+operations:
+  billing.v1.BillingService.GetInvoice:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: billing
+    channel:
+      $ref: '#/channels/billing.v1.BillingService.GetInvoice'
+    description: GetInvoice returns an invoice by its order ID.
+    reply:
+      channel:
+        $ref: '#/channels/billing.v1.BillingService.GetInvoice.reply'
+    x-protonats:
+      idempotent: true
+      rpc: true
+      server_streaming: false
+      timeout: 3s
+  billing.v1.BillingService.ProcessOrder:
+    action: receive
+    channel:
+      $ref: '#/channels/orders.v1.OrderCreated'
+    description: ProcessOrder creates an invoice for a new order.
+    x-protonats:
+      acknowledgement: automatic
+      concurrency: 10
+      dead_letter:
+        stream: BILLING_DLQ
+        subject: billing.dlq.orders
+      durable: billing-orders
+      max_processing_attempts: 5
+      stream: ORDERS
+      transport: jetstream
+  billing.v1.BillingService.Rebuild:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: billing
+    channel:
+      $ref: '#/channels/billing.v1.BillingService.Rebuild'
+    description: Rebuild is bound to a subject of its own; its message is not an event.
+    x-protonats:
+      concurrency: 1
+      transport: core
+  billing.v1.BillingService.TrackView:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: billing-views
+    channel:
+      $ref: '#/channels/orders.v1.OrderViewed'
+    description: TrackView counts views. Events may be lost.
+    x-protonats:
+      concurrency: 1
+      transport: core
+  fixtures.v1.Counter.Count:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Counter
+    channel:
+      $ref: '#/channels/fixtures.v1.Counter.Count'
+    description: Count sends the numbers of the range.
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Counter.Count.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: true
+      timeout: ""
+  fixtures.v1.Counter.Last:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Counter
+    channel:
+      $ref: '#/channels/fixtures.v1.Counter.Last'
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Counter.Last.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: false
+      timeout: 1s
+  fixtures.v1.Counter.Slow:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Counter
+    channel:
+      $ref: '#/channels/fixtures.v1.Counter.Slow'
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Counter.Slow.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: true
+      timeout: 2s
+  fixtures.v1.Echo.Clear:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Echo
+    channel:
+      $ref: '#/channels/fixtures.v1.Echo.Clear'
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Echo.Clear.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: false
+      timeout: 5s
+  fixtures.v1.Echo.Say:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Echo
+    channel:
+      $ref: '#/channels/fixtures.v1.Echo.Say'
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Echo.Say.reply'
+    x-protonats:
+      idempotent: true
+      rpc: true
+      server_streaming: false
+      timeout: 5s
+  fixtures.v1.Moved.publish:
+    action: send
+    channel:
+      $ref: '#/channels/fixtures.v1.Moved'
+    summary: Publishes fixtures.v1.Moved.
+    x-protonats:
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Mover.Move:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Moved'
+    description: Move inherits the wildcard subject of the event.
+    x-protonats:
+      acknowledgement: automatic
+      concurrency: 10
+      durable: move
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Outer.Happened.publish:
+    action: send
+    channel:
+      $ref: '#/channels/fixtures.v1.Outer.Happened'
+    summary: Publishes fixtures.v1.Outer.Happened.
+    x-protonats:
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Ping.publish:
+    action: send
+    channel:
+      $ref: '#/channels/fixtures.v1.Ping'
+    summary: Publishes fixtures.v1.Ping.
+    x-protonats:
+      transport: core
+  fixtures.v1.Second.Say:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: fixtures.v1.Second
+    channel:
+      $ref: '#/channels/fixtures.v1.Second.Say'
+    reply:
+      channel:
+        $ref: '#/channels/fixtures.v1.Second.Say.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: false
+      timeout: 5s
+  fixtures.v1.Seen.publish:
+    action: send
+    channel:
+      $ref: '#/channels/fixtures.v1.Seen'
+    summary: Publishes fixtures.v1.Seen.
+    x-protonats:
+      transport: core
+  fixtures.v1.Worker.Do:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Worker.Do'
+    description: Do is acknowledged by the handler.
+    x-protonats:
+      acknowledgement: manual
+      concurrency: 10
+      durable: do
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Worker.Everything:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Worker.Everything'
+    x-protonats:
+      concurrency: 4
+      transport: core
+  fixtures.v1.Worker.Retry.1:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Worker.Retry.1'
+    x-protonats:
+      acknowledgement: automatic
+      concurrency: 10
+      dead_letter:
+        stream: FIX_DLQ
+        subject: fix.dlq
+      durable: retry
+      max_processing_attempts: 3
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Worker.Retry.2:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Worker.Retry.2'
+    x-protonats:
+      acknowledgement: automatic
+      concurrency: 10
+      dead_letter:
+        stream: FIX_DLQ
+        subject: fix.dlq
+      durable: retry
+      max_processing_attempts: 3
+      stream: FIX
+      transport: jetstream
+  fixtures.v1.Worker.Scheduled:
+    action: receive
+    channel:
+      $ref: '#/channels/fixtures.v1.Worker.Scheduled'
+    x-protonats:
+      acknowledgement: automatic
+      concurrency: 10
+      durable: scheduled
+      stream: FIX
+      transport: jetstream
+  orders.v1.OrderCreated.publish:
+    action: send
+    channel:
+      $ref: '#/channels/orders.v1.OrderCreated'
+    summary: Publishes orders.v1.OrderCreated.
+    x-protonats:
+      stream: ORDERS
+      transport: jetstream
+  orders.v1.OrderViewed.publish:
+    action: send
+    channel:
+      $ref: '#/channels/orders.v1.OrderViewed'
+    summary: Publishes orders.v1.OrderViewed.
+    x-protonats:
+      transport: core
+  users.v1.UserService.GetUser:
+    action: receive
+    bindings:
+      nats:
+        bindingVersion: 0.1.0
+        queue: users.v1.UserService
+    channel:
+      $ref: '#/channels/users.v1.UserService.GetUser'
+    description: GetUser returns a user or a NotFound error.
+    reply:
+      channel:
+        $ref: '#/channels/users.v1.UserService.GetUser.reply'
+    x-protonats:
+      idempotent: false
+      rpc: true
+      server_streaming: false
+      timeout: 5s

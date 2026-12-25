@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: 1.27.x
           cache-dependency-path: "**/go.sum"
@@ -32,13 +32,7 @@ jobs:
       - run: task ci
       - name: Check the option schemas for breaking changes
         if: github.event_name == 'pull_request'
-        run: |
-          base="origin/${{ github.base_ref }}"
-          if git cat-file -e "$base:proto/protonats/v1/options.proto" 2>/dev/null; then
-            task breaking AGAINST=".git#ref=$(git rev-parse "$base"),subdir=proto"
-          else
-            echo "the base has no schemas yet"
-          fi
+        run: task breaking BASE="origin/${{ github.base_ref }}"
       - run: task fuzz TIME=10s
 
   runtime-go-minimum:
@@ -46,9 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: 1.26.x
       - run: go test ./...
+        env:
+          GOTOOLCHAIN: local
+      - run: for m in contrib/*/; do (cd "$m" && go build ./...) || exit 1; done
         env:
           GOTOOLCHAIN: local

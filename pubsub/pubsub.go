@@ -20,12 +20,13 @@ import (
 	"github.com/reisei231/protonats/middleware"
 )
 
-// Publisher publishes to one subject. Generated publishers wrap it. It is safe
-// for concurrent use.
+// Publisher publishes to one subject, or to subjects built from the event.
+// Generated publishers wrap it. It is safe for concurrent use.
 type Publisher struct {
-	nc      *nats.Conn
-	subject string
-	chain   []middleware.Publisher
+	nc       *nats.Conn
+	subject  string
+	template *subject.Template // nil for a literal subject
+	chain    []middleware.Publisher
 }
 
 // PublisherOption configures a Publisher.
@@ -37,12 +38,25 @@ func WithPublisherMiddleware(m ...middleware.Publisher) PublisherOption {
 }
 
 // NewPublisher is called by generated code.
-func NewPublisher(nc *nats.Conn, subject string, opts ...PublisherOption) *Publisher {
-	p := &Publisher{nc: nc, subject: subject}
+//
+// subj may refer to fields of the event, as in "orders.{tenant_id}.created".
+func NewPublisher(nc *nats.Conn, subj string, opts ...PublisherOption) *Publisher {
+	p := &Publisher{nc: nc, subject: subj}
+	if subject.IsTemplate(subj) {
+		p.template, _ = subject.ParseTemplate(subj) // when invalid, Publish refuses the literal
+	}
 	for _, o := range opts {
 		o(p)
 	}
 	return p
+}
+
+// subjectFor returns the subject Publish uses for m.
+func (p *Publisher) subjectFor(m proto.Message) (string, error) {
+	if p.template == nil {
+		return p.subject, nil
+	}
+	return p.template.Expand(m)
 }
 
 // PublishOption changes one Publish call.
@@ -61,7 +75,11 @@ func (p *Publisher) Publish(ctx context.Context, m proto.Message, opts ...Publis
 	for _, o := range opts {
 		o(h)
 	}
-	err := middleware.ChainPublisher(p.chain, p.publish)(ctx, &middleware.Publication{Subject: p.subject, Message: m, Header: h})
+	subj, err := p.subjectFor(m)
+	if err != nil {
+		return fmt.Errorf("protonats: publish to %s: %w", p.subject, err)
+	}
+	err = middleware.ChainPublisher(p.chain, p.publish)(ctx, &middleware.Publication{Subject: subj, Template: p.subject, Message: m, Header: h})
 	if err != nil {
 		return fmt.Errorf("protonats: publish to %s: %w", p.subject, err)
 	}
