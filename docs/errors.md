@@ -31,21 +31,23 @@ the original goes to the server's error handler.
 | server overloaded, message above `max_payload` | `ResourceExhausted` |
 | no response in time | `DeadlineExceeded` |
 | the caller canceled | `Canceled` |
-| damaged or foreign response | `DataLoss` |
+| damaged or foreign response, lost stream messages | `DataLoss` |
+| nothing heard from the other side of a stream | `Unavailable` |
 | request cannot be decoded, bad headers | `InvalidArgument` |
 | request of an unknown protocol version | `Unimplemented` |
 
 ## Deadlines and cancellation
 
-The method timeout and the caller's context both apply; the earlier one wins. The remaining budget is sent with every attempt
-and the server limits it with `max_timeout`. Cancellation is local: the server is not told, and its handler may finish the
-work. Do not take `Canceled` or `DeadlineExceeded` as proof that nothing happened.
+The method timeout and the caller's context both apply; the earlier one wins. The remaining budget is sent with every
+attempt and the server limits it with `max_timeout`. Cancellation of a unary call is local: the server is not told, and
+its handler may finish the work. Do not take `Canceled` or `DeadlineExceeded` as proof that nothing happened. Canceling
+a [stream](streaming.md) does cancel its handler.
 
 ## Retries
 
 Only methods with `idempotent: true` (or calls with `rpc.WithIdempotent()`) are retried, after `Unavailable`,
-`ResourceExhausted` or an expired `attempt_timeout`. All attempts share the request ID and the deadline. Without
-`attempt_timeout`, a lost reply uses up the whole deadline.
+`ResourceExhausted` or an expired `attempt_timeout`. Streams are never retried. All attempts share the request ID and
+the deadline. Without `attempt_timeout`, a lost reply uses up the whole deadline.
 
 ## Error handler
 

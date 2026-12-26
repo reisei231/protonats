@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 
 	"github.com/nats-io/nats.go/jetstream"
 
@@ -28,6 +29,8 @@ type Subscriber struct {
 	mu        sync.Mutex
 	consumers []Consumer
 	state     int // 0 new, 1 started, 2 stopped
+
+	running atomic.Pointer[[]*worker] // for Healthy, readable during Stop
 
 	stopFetch context.CancelFunc
 	cancel    context.CancelFunc
@@ -175,8 +178,25 @@ func (s *Subscriber) Start(ctx context.Context) error {
 		w.base = base
 		s.fetchers.Go(func() { w.run(fetchCtx) })
 	}
+	s.running.Store(&workers)
 	s.state = 1
 	return nil
+}
+
+// Healthy returns an error for every running consumer whose last pull failed,
+// for example because the consumer was deleted on the server.
+func (s *Subscriber) Healthy() error {
+	workers := s.running.Load()
+	if workers == nil {
+		return nil
+	}
+	var errs []error
+	for _, w := range *workers {
+		if err := w.failed.Load(); err != nil {
+			errs = append(errs, fmt.Errorf("protonats/jetstream: consumer %s: %w", w.d.name(), *err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Stop stops pulling and waits for running handlers. When ctx ends first,

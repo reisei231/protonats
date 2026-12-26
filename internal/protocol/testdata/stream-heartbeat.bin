@@ -1,0 +1,6 @@
+NATS/1.0
+Protonats-Stream: heartbeat
+Protonats-Stream-Id: s1
+Protonats-Stream-Seq: 1
+Protonats-Version: 1
+

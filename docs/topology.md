@@ -43,6 +43,8 @@ one wins.
 
 ## Without App
 
+`protonats topology show`, `diff` and `apply` do the same from the [command line](tools.md).
+
 ```go
 diff, err := topology.Reconcile(ctx, js, ordersv1.EventsTopology(), topology.Auto)
 ```

@@ -409,6 +409,197 @@ var Second_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	Counter_Count_FullMethodName = "/fixtures.v1.Counter/Count"
+	Counter_Slow_FullMethodName  = "/fixtures.v1.Counter/Slow"
+	Counter_Last_FullMethodName  = "/fixtures.v1.Counter/Last"
+)
+
+// CounterClient is the client API for Counter service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Counter returns streams.
+type CounterClient interface {
+	// Count sends the numbers of the range.
+	Count(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Number], error)
+	Slow(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Number], error)
+	Last(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (*Number, error)
+}
+
+type counterClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewCounterClient(cc grpc.ClientConnInterface) CounterClient {
+	return &counterClient{cc}
+}
+
+func (c *counterClient) Count(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Number], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Counter_ServiceDesc.Streams[0], Counter_Count_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[CountRequest, Number]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Counter_CountClient = grpc.ServerStreamingClient[Number]
+
+func (c *counterClient) Slow(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Number], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Counter_ServiceDesc.Streams[1], Counter_Slow_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[CountRequest, Number]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Counter_SlowClient = grpc.ServerStreamingClient[Number]
+
+func (c *counterClient) Last(ctx context.Context, in *CountRequest, opts ...grpc.CallOption) (*Number, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Number)
+	err := c.cc.Invoke(ctx, Counter_Last_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// CounterServer is the server API for Counter service.
+// All implementations must embed UnimplementedCounterServer
+// for forward compatibility.
+//
+// Counter returns streams.
+type CounterServer interface {
+	// Count sends the numbers of the range.
+	Count(*CountRequest, grpc.ServerStreamingServer[Number]) error
+	Slow(*CountRequest, grpc.ServerStreamingServer[Number]) error
+	Last(context.Context, *CountRequest) (*Number, error)
+	mustEmbedUnimplementedCounterServer()
+}
+
+// UnimplementedCounterServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedCounterServer struct{}
+
+func (UnimplementedCounterServer) Count(*CountRequest, grpc.ServerStreamingServer[Number]) error {
+	return status.Error(codes.Unimplemented, "method Count not implemented")
+}
+func (UnimplementedCounterServer) Slow(*CountRequest, grpc.ServerStreamingServer[Number]) error {
+	return status.Error(codes.Unimplemented, "method Slow not implemented")
+}
+func (UnimplementedCounterServer) Last(context.Context, *CountRequest) (*Number, error) {
+	return nil, status.Error(codes.Unimplemented, "method Last not implemented")
+}
+func (UnimplementedCounterServer) mustEmbedUnimplementedCounterServer() {}
+func (UnimplementedCounterServer) testEmbeddedByValue()                 {}
+
+// UnsafeCounterServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to CounterServer will
+// result in compilation errors.
+type UnsafeCounterServer interface {
+	mustEmbedUnimplementedCounterServer()
+}
+
+func RegisterCounterServer(s grpc.ServiceRegistrar, srv CounterServer) {
+	// If the following call panics, it indicates UnimplementedCounterServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&Counter_ServiceDesc, srv)
+}
+
+func _Counter_Count_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(CountRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(CounterServer).Count(m, &grpc.GenericServerStream[CountRequest, Number]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Counter_CountServer = grpc.ServerStreamingServer[Number]
+
+func _Counter_Slow_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(CountRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(CounterServer).Slow(m, &grpc.GenericServerStream[CountRequest, Number]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Counter_SlowServer = grpc.ServerStreamingServer[Number]
+
+func _Counter_Last_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CounterServer).Last(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Counter_Last_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CounterServer).Last(ctx, req.(*CountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// Counter_ServiceDesc is the grpc.ServiceDesc for Counter service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var Counter_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "fixtures.v1.Counter",
+	HandlerType: (*CounterServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Last",
+			Handler:    _Counter_Last_Handler,
+		},
+	},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "Count",
+			Handler:       _Counter_Count_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "Slow",
+			Handler:       _Counter_Slow_Handler,
+			ServerStreams: true,
+		},
+	},
+	Metadata: "fixtures/v1/fixtures.proto",
+}
+
+const (
 	Worker_Do_FullMethodName         = "/fixtures.v1.Worker/Do"
 	Worker_Retry_FullMethodName      = "/fixtures.v1.Worker/Retry"
 	Worker_Scheduled_FullMethodName  = "/fixtures.v1.Worker/Scheduled"
@@ -620,6 +811,110 @@ var Worker_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Everything",
 			Handler:    _Worker_Everything_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "fixtures/v1/fixtures.proto",
+}
+
+const (
+	Mover_Move_FullMethodName = "/fixtures.v1.Mover/Move"
+)
+
+// MoverClient is the client API for Mover service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type MoverClient interface {
+	// Move inherits the wildcard subject of the event.
+	Move(ctx context.Context, in *Moved, opts ...grpc.CallOption) (*emptypb.Empty, error)
+}
+
+type moverClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewMoverClient(cc grpc.ClientConnInterface) MoverClient {
+	return &moverClient{cc}
+}
+
+func (c *moverClient) Move(ctx context.Context, in *Moved, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, Mover_Move_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MoverServer is the server API for Mover service.
+// All implementations must embed UnimplementedMoverServer
+// for forward compatibility.
+type MoverServer interface {
+	// Move inherits the wildcard subject of the event.
+	Move(context.Context, *Moved) (*emptypb.Empty, error)
+	mustEmbedUnimplementedMoverServer()
+}
+
+// UnimplementedMoverServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedMoverServer struct{}
+
+func (UnimplementedMoverServer) Move(context.Context, *Moved) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method Move not implemented")
+}
+func (UnimplementedMoverServer) mustEmbedUnimplementedMoverServer() {}
+func (UnimplementedMoverServer) testEmbeddedByValue()               {}
+
+// UnsafeMoverServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to MoverServer will
+// result in compilation errors.
+type UnsafeMoverServer interface {
+	mustEmbedUnimplementedMoverServer()
+}
+
+func RegisterMoverServer(s grpc.ServiceRegistrar, srv MoverServer) {
+	// If the following call panics, it indicates UnimplementedMoverServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&Mover_ServiceDesc, srv)
+}
+
+func _Mover_Move_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Moved)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MoverServer).Move(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Mover_Move_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MoverServer).Move(ctx, req.(*Moved))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// Mover_ServiceDesc is the grpc.ServiceDesc for Mover service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var Mover_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "fixtures.v1.Mover",
+	HandlerType: (*MoverServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Move",
+			Handler:    _Mover_Move_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

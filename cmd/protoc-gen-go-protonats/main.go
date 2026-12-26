@@ -5,11 +5,11 @@ package main
 import (
 	"flag"
 	"fmt"
-	"runtime/debug"
 
 	"google.golang.org/protobuf/compiler/protogen"
 
 	"github.com/reisei231/protonats/internal/generator"
+	pnversion "github.com/reisei231/protonats/internal/version"
 )
 
 // version is set by the release build.
@@ -19,13 +19,7 @@ func main() {
 	show := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *show {
-		if version == "" {
-			version = "devel"
-			if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
-				version = bi.Main.Version
-			}
-		}
-		fmt.Println("protoc-gen-go-protonats", version)
+		fmt.Println("protoc-gen-go-protonats", pnversion.Of(version))
 		return
 	}
 	protogen.Options{}.Run(generator.Generate)

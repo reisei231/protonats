@@ -536,7 +536,10 @@ type EventOptions struct {
 	Transport Transport              `protobuf:"varint,1,opt,name=transport,proto3,enum=protonats.v1.Transport" json:"transport,omitempty"`
 	// Required for JETSTREAM.
 	Stream string `protobuf:"bytes,2,opt,name=stream,proto3" json:"stream,omitempty"`
-	// A literal subject, without wildcards.
+	// Subject of the event, without wildcards. A token may refer to a field of
+	// the message: "orders.{tenant_id}.{customer.id}.created". The field has to
+	// be a singular string, integer, bool or enum. Consumers subscribe to
+	// "orders.*.*.created" by default.
 	Subject       string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -603,7 +606,8 @@ type ServiceOptions struct {
 	QueueGroup *string `protobuf:"bytes,2,opt,name=queue_group,json=queueGroup,proto3,oneof" json:"queue_group,omitempty"`
 	// Maximum number of concurrently running RPC handlers of this service.
 	Concurrency *int32 `protobuf:"varint,3,opt,name=concurrency,proto3,oneof" json:"concurrency,omitempty"`
-	// Default RPC timeout.
+	// Default timeout of unary methods. A stream is limited only by its own
+	// timeout.
 	Timeout       *durationpb.Duration `protobuf:"bytes,4,opt,name=timeout,proto3" json:"timeout,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -667,7 +671,7 @@ func (x *ServiceOptions) GetTimeout() *durationpb.Duration {
 	return nil
 }
 
-// RpcOptions customizes a unary RPC.
+// RpcOptions customizes a unary or a server streaming RPC.
 type RpcOptions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Leaves the method out of the Protonats output.
@@ -677,8 +681,15 @@ type RpcOptions struct {
 	// Declares that repeating the call is harmless. It is a promise made by the
 	// author of the service; Protonats does not deduplicate calls.
 	Idempotent bool `protobuf:"varint,4,opt,name=idempotent,proto3" json:"idempotent,omitempty"`
-	// Requires idempotent.
-	Retry         *RetryPolicy `protobuf:"bytes,5,opt,name=retry,proto3" json:"retry,omitempty"`
+	// Requires idempotent. Unary methods only.
+	Retry *RetryPolicy `protobuf:"bytes,5,opt,name=retry,proto3" json:"retry,omitempty"`
+	// Server streaming only: how many messages may be on their way or waiting for
+	// the receiver. Bounds the memory of the client.
+	StreamWindow *int32 `protobuf:"varint,6,opt,name=stream_window,json=streamWindow,proto3,oneof" json:"stream_window,omitempty"`
+	// Server streaming only: a side that hears nothing from the other one for
+	// this long ends the stream. Heartbeats are sent three times as often, so a
+	// stream without messages stays open.
+	IdleTimeout   *durationpb.Duration `protobuf:"bytes,7,opt,name=idle_timeout,json=idleTimeout,proto3" json:"idle_timeout,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -744,6 +755,20 @@ func (x *RpcOptions) GetIdempotent() bool {
 func (x *RpcOptions) GetRetry() *RetryPolicy {
 	if x != nil {
 		return x.Retry
+	}
+	return nil
+}
+
+func (x *RpcOptions) GetStreamWindow() int32 {
+	if x != nil && x.StreamWindow != nil {
+		return *x.StreamWindow
+	}
+	return 0
+}
+
+func (x *RpcOptions) GetIdleTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.IdleTimeout
 	}
 	return nil
 }
@@ -1210,7 +1235,7 @@ var (
 
 // Extension fields to descriptorpb.MethodOptions.
 var (
-	// Customizes a unary RPC. Not needed for the defaults.
+	// Customizes an RPC. Not needed for the defaults.
 	//
 	// optional protonats.v1.RpcOptions rpc = 50934;
 	E_Rpc = &file_protonats_v1_options_proto_extTypes[3]
@@ -1255,7 +1280,7 @@ const file_protonats_v1_options_proto_rawDesc = "" +
 	"\vconcurrency\x18\x03 \x01(\x05H\x01R\vconcurrency\x88\x01\x01\x123\n" +
 	"\atimeout\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\atimeoutB\x0e\n" +
 	"\f_queue_groupB\x0e\n" +
-	"\f_concurrency\"\xd7\x01\n" +
+	"\f_concurrency\"\xd1\x02\n" +
 	"\n" +
 	"RpcOptions\x12\x18\n" +
 	"\aexclude\x18\x01 \x01(\bR\aexclude\x12\x1d\n" +
@@ -1264,9 +1289,12 @@ const file_protonats_v1_options_proto_rawDesc = "" +
 	"\n" +
 	"idempotent\x18\x04 \x01(\bR\n" +
 	"idempotent\x12/\n" +
-	"\x05retry\x18\x05 \x01(\v2\x19.protonats.v1.RetryPolicyR\x05retryB\n" +
+	"\x05retry\x18\x05 \x01(\v2\x19.protonats.v1.RetryPolicyR\x05retry\x12(\n" +
+	"\rstream_window\x18\x06 \x01(\x05H\x01R\fstreamWindow\x88\x01\x01\x12<\n" +
+	"\fidle_timeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\vidleTimeoutB\n" +
 	"\n" +
-	"\b_subject\"\x8a\x02\n" +
+	"\b_subjectB\x10\n" +
+	"\x0e_stream_window\"\x8a\x02\n" +
 	"\vRetryPolicy\x12&\n" +
 	"\fmax_attempts\x18\x01 \x01(\x05H\x00R\vmaxAttempts\x88\x01\x01\x12B\n" +
 	"\x0finitial_backoff\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x0einitialBackoff\x12:\n" +
@@ -1399,36 +1427,37 @@ var file_protonats_v1_options_proto_depIdxs = []int32{
 	15, // 6: protonats.v1.ServiceOptions.timeout:type_name -> google.protobuf.Duration
 	15, // 7: protonats.v1.RpcOptions.timeout:type_name -> google.protobuf.Duration
 	11, // 8: protonats.v1.RpcOptions.retry:type_name -> protonats.v1.RetryPolicy
-	15, // 9: protonats.v1.RetryPolicy.initial_backoff:type_name -> google.protobuf.Duration
-	15, // 10: protonats.v1.RetryPolicy.max_backoff:type_name -> google.protobuf.Duration
-	15, // 11: protonats.v1.RetryPolicy.attempt_timeout:type_name -> google.protobuf.Duration
-	0,  // 12: protonats.v1.ConsumerOptions.transport:type_name -> protonats.v1.Transport
-	4,  // 13: protonats.v1.ConsumerOptions.ack_policy:type_name -> protonats.v1.AckPolicy
-	15, // 14: protonats.v1.ConsumerOptions.ack_wait:type_name -> google.protobuf.Duration
-	6,  // 15: protonats.v1.ConsumerOptions.deliver_policy:type_name -> protonats.v1.DeliverPolicy
-	15, // 16: protonats.v1.ConsumerOptions.backoff:type_name -> google.protobuf.Duration
-	15, // 17: protonats.v1.ConsumerOptions.pull_timeout:type_name -> google.protobuf.Duration
-	5,  // 18: protonats.v1.ConsumerOptions.ack_mode:type_name -> protonats.v1.AckMode
-	15, // 19: protonats.v1.ConsumerOptions.in_progress_interval:type_name -> google.protobuf.Duration
-	13, // 20: protonats.v1.ConsumerOptions.redelivery:type_name -> protonats.v1.RedeliveryPolicy
-	14, // 21: protonats.v1.ConsumerOptions.dead_letter:type_name -> protonats.v1.DeadLetterOptions
-	15, // 22: protonats.v1.RedeliveryPolicy.initial_delay:type_name -> google.protobuf.Duration
-	15, // 23: protonats.v1.RedeliveryPolicy.max_delay:type_name -> google.protobuf.Duration
-	16, // 24: protonats.v1.stream:extendee -> google.protobuf.FileOptions
-	17, // 25: protonats.v1.event:extendee -> google.protobuf.MessageOptions
-	18, // 26: protonats.v1.service:extendee -> google.protobuf.ServiceOptions
-	19, // 27: protonats.v1.rpc:extendee -> google.protobuf.MethodOptions
-	19, // 28: protonats.v1.consumer:extendee -> google.protobuf.MethodOptions
-	7,  // 29: protonats.v1.stream:type_name -> protonats.v1.StreamOptions
-	8,  // 30: protonats.v1.event:type_name -> protonats.v1.EventOptions
-	9,  // 31: protonats.v1.service:type_name -> protonats.v1.ServiceOptions
-	10, // 32: protonats.v1.rpc:type_name -> protonats.v1.RpcOptions
-	12, // 33: protonats.v1.consumer:type_name -> protonats.v1.ConsumerOptions
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	29, // [29:34] is the sub-list for extension type_name
-	24, // [24:29] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	15, // 9: protonats.v1.RpcOptions.idle_timeout:type_name -> google.protobuf.Duration
+	15, // 10: protonats.v1.RetryPolicy.initial_backoff:type_name -> google.protobuf.Duration
+	15, // 11: protonats.v1.RetryPolicy.max_backoff:type_name -> google.protobuf.Duration
+	15, // 12: protonats.v1.RetryPolicy.attempt_timeout:type_name -> google.protobuf.Duration
+	0,  // 13: protonats.v1.ConsumerOptions.transport:type_name -> protonats.v1.Transport
+	4,  // 14: protonats.v1.ConsumerOptions.ack_policy:type_name -> protonats.v1.AckPolicy
+	15, // 15: protonats.v1.ConsumerOptions.ack_wait:type_name -> google.protobuf.Duration
+	6,  // 16: protonats.v1.ConsumerOptions.deliver_policy:type_name -> protonats.v1.DeliverPolicy
+	15, // 17: protonats.v1.ConsumerOptions.backoff:type_name -> google.protobuf.Duration
+	15, // 18: protonats.v1.ConsumerOptions.pull_timeout:type_name -> google.protobuf.Duration
+	5,  // 19: protonats.v1.ConsumerOptions.ack_mode:type_name -> protonats.v1.AckMode
+	15, // 20: protonats.v1.ConsumerOptions.in_progress_interval:type_name -> google.protobuf.Duration
+	13, // 21: protonats.v1.ConsumerOptions.redelivery:type_name -> protonats.v1.RedeliveryPolicy
+	14, // 22: protonats.v1.ConsumerOptions.dead_letter:type_name -> protonats.v1.DeadLetterOptions
+	15, // 23: protonats.v1.RedeliveryPolicy.initial_delay:type_name -> google.protobuf.Duration
+	15, // 24: protonats.v1.RedeliveryPolicy.max_delay:type_name -> google.protobuf.Duration
+	16, // 25: protonats.v1.stream:extendee -> google.protobuf.FileOptions
+	17, // 26: protonats.v1.event:extendee -> google.protobuf.MessageOptions
+	18, // 27: protonats.v1.service:extendee -> google.protobuf.ServiceOptions
+	19, // 28: protonats.v1.rpc:extendee -> google.protobuf.MethodOptions
+	19, // 29: protonats.v1.consumer:extendee -> google.protobuf.MethodOptions
+	7,  // 30: protonats.v1.stream:type_name -> protonats.v1.StreamOptions
+	8,  // 31: protonats.v1.event:type_name -> protonats.v1.EventOptions
+	9,  // 32: protonats.v1.service:type_name -> protonats.v1.ServiceOptions
+	10, // 33: protonats.v1.rpc:type_name -> protonats.v1.RpcOptions
+	12, // 34: protonats.v1.consumer:type_name -> protonats.v1.ConsumerOptions
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	30, // [30:35] is the sub-list for extension type_name
+	25, // [25:30] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_protonats_v1_options_proto_init() }

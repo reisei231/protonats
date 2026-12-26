@@ -25,6 +25,8 @@ type Caller interface {
 	DeclareService(ServiceDescriptor)
 	// Call sends req and decodes the response into resp.
 	Call(ctx context.Context, m MethodDescriptor, req, resp proto.Message, opts ...CallOption) error
+	// Stream sends req and returns the stream of responses.
+	Stream(ctx context.Context, m MethodDescriptor, req proto.Message, opts ...CallOption) (middleware.ClientStream, error)
 }
 
 // Client calls methods over an existing connection. It is safe for concurrent
@@ -33,6 +35,7 @@ type Client struct {
 	nc       *nats.Conn
 	resolver *config.Resolver
 	chain    []middleware.UnaryClient
+	streams  []middleware.StreamClient
 
 	mu       sync.Mutex
 	services []ServiceDescriptor
@@ -50,6 +53,11 @@ type ClientOption func(*Client)
 // WithClientMiddleware appends client middleware.
 func WithClientMiddleware(m ...middleware.UnaryClient) ClientOption {
 	return func(c *Client) { c.chain = append(c.chain, m...) }
+}
+
+// WithStreamClientMiddleware appends middleware for server streaming calls.
+func WithStreamClientMiddleware(m ...middleware.StreamClient) ClientOption {
+	return func(c *Client) { c.streams = append(c.streams, m...) }
 }
 
 // WithClientConfig adds YAML, ENV and code settings.
@@ -76,7 +84,7 @@ type callOptions struct {
 }
 
 // WithTimeout replaces the method timeout. An earlier context deadline still
-// applies.
+// applies. For a stream it limits the whole stream.
 func WithTimeout(d time.Duration) CallOption {
 	return func(o *callOptions) { o.cfg.Timeout = d }
 }
@@ -116,10 +124,7 @@ func (c *Client) method(d MethodDescriptor) (MethodConfig, error) {
 	defer c.mu.Unlock()
 	r, ok := c.methods[d.Service+"/"+d.Name]
 	if !ok {
-		var s config.Method
-		if s, r.err = c.resolver.Method(d.Service, d.Name, d.Settings); r.err == nil {
-			r.cfg, r.err = d.Effective(s)
-		}
+		r.cfg, r.err = d.resolve(c.resolver)
 		c.methods[d.Service+"/"+d.Name] = r
 	}
 	return r.cfg, r.err
@@ -149,11 +154,7 @@ func (c *Client) Call(ctx context.Context, d MethodDescriptor, req, resp proto.M
 		return resp, c.send(ctx, d.Subject, &o, req, resp)
 	})(ctx, req)
 	if err != nil {
-		var se *status.Error
-		if errors.As(err, &se) {
-			return err
-		}
-		return status.Wrap(status.CodeOf(err), err, "client middleware failed")
+		return typed(err)
 	}
 	if out != nil && out != resp { // middleware answered by itself
 		if out.ProtoReflect().Descriptor() != resp.ProtoReflect().Descriptor() {
@@ -163,6 +164,14 @@ func (c *Client) Call(ctx context.Context, d MethodDescriptor, req, resp proto.M
 		proto.Merge(resp, out)
 	}
 	return nil
+}
+
+func typed(err error) error {
+	var se *status.Error
+	if errors.As(err, &se) {
+		return err
+	}
+	return status.Wrap(status.CodeOf(err), err, "client middleware failed")
 }
 
 func (c *Client) send(ctx context.Context, subject string, o *callOptions, req, resp proto.Message) error {

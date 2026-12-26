@@ -9,10 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
-	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -52,6 +51,8 @@ type App struct {
 	client *rpc.Client
 	core   *pubsub.Subscriber
 	events *jetstream.Subscriber
+
+	phase atomic.Int32 // the state for health checks, readable during Stop
 
 	mu     sync.Mutex
 	plans  []topology.Plan
@@ -142,6 +143,17 @@ func WithUnaryClientMiddleware(m ...middleware.UnaryClient) Option {
 	return func(s *settings) { s.client = append(s.client, rpc.WithClientMiddleware(m...)) }
 }
 
+// WithStreamServerMiddleware appends middleware for server streaming methods.
+func WithStreamServerMiddleware(m ...middleware.StreamServer) Option {
+	return func(s *settings) { s.server = append(s.server, rpc.WithStreamServerMiddleware(m...)) }
+}
+
+// WithStreamClientMiddleware appends middleware for server streaming calls to
+// the client returned by RPCClient.
+func WithStreamClientMiddleware(m ...middleware.StreamClient) Option {
+	return func(s *settings) { s.client = append(s.client, rpc.WithStreamClientMiddleware(m...)) }
+}
+
 // WithConsumerMiddleware appends middleware for Core and JetStream consumers.
 func WithConsumerMiddleware(m ...middleware.Consumer) Option {
 	return func(s *settings) { s.consumers = append(s.consumers, m...) }
@@ -225,20 +237,7 @@ func connect(rawURL string, s settings) (*nats.Conn, error) {
 	if err == nil {
 		return nc, nil
 	}
-	text := "protonats: connect: " + err.Error()
-	for part := range strings.SplitSeq(rawURL, ",") {
-		part = strings.TrimSpace(part)
-		if _, rest, ok := strings.Cut(part, "://"); ok && strings.Contains(rest, "@") {
-			info := rest[:strings.LastIndex(rest, "@")]
-			text = strings.ReplaceAll(text, info, "***")
-			if u, perr := url.Parse(part); perr == nil && u.User != nil {
-				if p, set := u.User.Password(); set && p != "" {
-					text = strings.ReplaceAll(text, p, "***")
-				}
-			}
-		}
-	}
-	return nil, &connectError{text: text, err: err}
+	return nil, &connectError{text: natsutil.Redact("protonats: connect: "+err.Error(), rawURL), err: err}
 }
 
 // Conn returns the connection. Use it for publishers of Core events.
@@ -340,11 +339,40 @@ func (a *App) Start(ctx context.Context) error {
 			defer cancel()
 			_ = a.stopParts(stopCtx)
 			a.state = 2
+			a.phase.Store(2)
 			return err
 		}
 	}
 	a.state = 1
+	a.phase.Store(1)
 	return nil
+}
+
+// Live returns an error when the connection is closed for good, so that only a
+// restart can help. A lost connection that is being restored is not an error.
+func (a *App) Live() error {
+	if a.nc.IsClosed() {
+		return errors.New("protonats: the NATS connection is closed")
+	}
+	return nil
+}
+
+// Ready returns nil while the App is started, not stopping, connected to a
+// server that answers, and able to pull events.
+func (a *App) Ready(ctx context.Context) error {
+	switch a.phase.Load() {
+	case 0:
+		return errors.New("protonats: the app is not started")
+	case 2:
+		return errors.New("protonats: the app is stopping")
+	}
+	if !a.nc.IsConnected() {
+		return errors.New("protonats: not connected to NATS")
+	}
+	if err := natsutil.Flush(ctx, a.nc); err != nil {
+		return fmt.Errorf("protonats: NATS does not answer: %w", err)
+	}
+	return a.events.Healthy()
 }
 
 func (a *App) stopParts(ctx context.Context) error {
@@ -363,6 +391,7 @@ func (a *App) stopParts(ctx context.Context) error {
 // are canceled, unfinished JetStream messages stay unacknowledged, and an error
 // is returned. Stop is safe to call repeatedly and without Start.
 func (a *App) Stop(ctx context.Context) error {
+	a.phase.Store(2)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	err := a.stopParts(ctx)

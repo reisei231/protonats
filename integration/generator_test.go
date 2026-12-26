@@ -21,9 +21,25 @@ import (
 
 var importPaths = []string{"../proto", "../examples/quickstart/proto", "../examples/orders/proto", "../examples/billing/proto", "proto"}
 
-// generate compiles files, taken from sources or importPaths, and runs the
-// plugin.
+// generate compiles files and runs protoc-gen-go-protonats.
 func generate(t testing.TB, sources map[string]string, param string, files ...string) *pluginpb.CodeGeneratorResponse {
+	t.Helper()
+	return runPlugin(t, generator.Generate, sources, param, files...)
+}
+
+func runPlugin(t testing.TB, run func(*protogen.Plugin) error, sources map[string]string, param string, files ...string) *pluginpb.CodeGeneratorResponse {
+	t.Helper()
+	p, err := protogen.Options{}.New(request(t, sources, param, files...))
+	must(t, err)
+	if err := run(p); err != nil {
+		p.Error(err)
+	}
+	return p.Response()
+}
+
+// request compiles files, taken from sources or importPaths, to what protoc
+// sends to a plugin.
+func request(t testing.TB, sources map[string]string, param string, files ...string) *pluginpb.CodeGeneratorRequest {
 	t.Helper()
 	disk := &protocompile.SourceResolver{ImportPaths: importPaths}
 	c := protocompile.Compiler{
@@ -54,12 +70,7 @@ func generate(t testing.TB, sources map[string]string, param string, files ...st
 	must(t, err)
 	req = &pluginpb.CodeGeneratorRequest{}
 	must(t, proto.Unmarshal(b, req))
-	p, err := protogen.Options{}.New(req)
-	must(t, err)
-	if err := generator.Generate(p); err != nil {
-		p.Error(err)
-	}
-	return p.Response()
+	return req
 }
 
 // The checked-in code of the examples and fixtures is the golden output.
@@ -124,10 +135,21 @@ option (protonats.v1.stream) = {name: "D" subjects: "d.>"};
 		return `service X { rpc R(M) returns (M) { option (protonats.v1.rpc) = {` + o + `}; } }`
 	}
 	for _, c := range []struct{ name, body, want string }{
-		{"server streaming", `service X { rpc R(M) returns (stream M); }`, "t.proto:7:13: t.X.R: server streaming is not supported (planned for v1.0)"},
-		{"client streaming", `service X { rpc R(stream M) returns (M); }`, "client streaming is not supported"},
+		{"client streaming", `service X { rpc R(stream M) returns (M); }`, "t.proto:7:13: t.X.R: client streaming is not supported (planned after v1.1)"},
+		{"stream retry", `service X { rpc R(M) returns (stream M) { option (protonats.v1.rpc) = {idempotent: true retry: {max_attempts: 2}}; } }`, "retry settings apply to unary methods only"},
+		{"stream without queue group", `service X { option (protonats.v1.service) = {queue_group: ""}; rpc R(M) returns (stream M); }`, "needs a queue_group"},
+		{"stream window", `service X { rpc R(M) returns (stream M) { option (protonats.v1.rpc) = {stream_window: 0}; } }`, "stream_window must be between"},
+		{"idle timeout", `service X { rpc R(M) returns (stream M) { option (protonats.v1.rpc) = {idle_timeout: {nanos: 1}}; } }`, "idle_timeout must be between"},
+		{"window on unary", rpc(`stream_window: 5`), "apply to server streaming methods only"},
+		{"stream consumer", `service X { rpc R(M) returns (stream google.protobuf.Empty) { option (protonats.v1.consumer) = {subject: "a"}; } }`, "must not return a stream"},
 		{"bidi", `service X { rpc R(stream M) returns (stream M); }`, "bidirectional streaming is not supported"},
-		{"template", event(`subject: "orders.{id}.created"`), "planned for v0.2"},
+		{"template field", event(`subject: "orders.{id}.created"`), "t.E has no field id"},
+		{"template token", event(`subject: "orders.x-{id}"`), "must be a whole token"},
+		{"template type", `message E { option (protonats.v1.event) = {subject: "a.{f}"}; double f = 1; }`, "has type double"},
+		{"template list", `message E { option (protonats.v1.event) = {subject: "a.{f}"}; repeated string f = 1; }`, "is repeated"},
+		{"template outside stream", stream + `message E { option (protonats.v1.event) = {stream: "S" subject: "{f}.a"}; string f = 1; }`, "does not capture subject"},
+		{"rpc template", rpc(`subject: "a.{id}"`), "only the subject of an event may have field references"},
+		{"consumer template", consumer(`subject: "a.{id}"`), "subscribe with wildcards"},
 		{"event wildcard", event(`subject: "orders.*"`), "must not contain wildcards"},
 		{"event without subject", event(`transport: CORE`), "subject is empty"},
 		{"event without stream", event(`transport: JETSTREAM subject: "a"`), "requires stream"},

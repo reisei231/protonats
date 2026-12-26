@@ -1,0 +1,132 @@
+{
+  "streams": [
+    {
+      "name": "BILLING_DLQ",
+      "subjects": [
+        "billing.dlq.>"
+      ],
+      "retention": "limits",
+      "storage": "file",
+      "replicas": 1,
+      "max_age": "0s",
+      "max_bytes": -1,
+      "max_msgs": -1,
+      "discard": "old"
+    },
+    {
+      "name": "FIX",
+      "subjects": [
+        "fix.js.>"
+      ],
+      "description": "test \"stream\"",
+      "retention": "limits",
+      "storage": "memory",
+      "replicas": 1,
+      "max_age": "0s",
+      "max_bytes": -1,
+      "max_msgs": 1000,
+      "discard": "old",
+      "duplicate_window": "10s"
+    },
+    {
+      "name": "FIX_DLQ",
+      "subjects": [
+        "fix.dlq"
+      ],
+      "retention": "limits",
+      "storage": "memory",
+      "replicas": 1,
+      "max_age": "0s",
+      "max_bytes": -1,
+      "max_msgs": -1,
+      "discard": "old"
+    },
+    {
+      "name": "ORDERS",
+      "subjects": [
+        "orders.events.>"
+      ],
+      "retention": "limits",
+      "storage": "file",
+      "replicas": 1,
+      "max_age": "168h0m0s",
+      "max_bytes": -1,
+      "max_msgs": -1,
+      "discard": "old"
+    }
+  ],
+  "consumers": [
+    {
+      "stream": "FIX",
+      "durable": "do",
+      "filter_subjects": [
+        "fix.js.task"
+      ],
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": "1s",
+      "max_deliver": -1,
+      "max_ack_pending": 1000
+    },
+    {
+      "stream": "FIX",
+      "durable": "move",
+      "filter_subjects": [
+        "fix.js.moved.*.*.*"
+      ],
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": "30s",
+      "max_deliver": -1,
+      "max_ack_pending": 1000
+    },
+    {
+      "stream": "FIX",
+      "durable": "retry",
+      "filter_subjects": [
+        "fix.js.retry.*",
+        "fix.js.again"
+      ],
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": "1s",
+      "max_deliver": -1,
+      "max_ack_pending": 1000
+    },
+    {
+      "stream": "FIX",
+      "durable": "scheduled",
+      "filter_subjects": [
+        "fix.js.scheduled"
+      ],
+      "deliver_policy": "new",
+      "ack_policy": "explicit",
+      "ack_wait": "1s",
+      "max_deliver": 5,
+      "max_ack_pending": 1000,
+      "backoff": [
+        "1s",
+        "5s"
+      ]
+    },
+    {
+      "stream": "ORDERS",
+      "durable": "billing-orders",
+      "filter_subjects": [
+        "orders.events.created"
+      ],
+      "deliver_policy": "all",
+      "ack_policy": "explicit",
+      "ack_wait": "30s",
+      "max_deliver": -1,
+      "max_ack_pending": 100
+    }
+  ],
+  "buckets": [
+    {
+      "name": "PROTONATS_DLQ",
+      "ttl": "168h0m0s",
+      "replicas": 1
+    }
+  ]
+}

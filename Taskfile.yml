@@ -9,7 +9,7 @@ vars:
   PROTOC_GEN_GO_VERSION: v1.36.12
   PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
   GOLANGCI_VERSION: v2.16.0
-  MODULES: . examples/quickstart examples/orders examples/billing integration
+  MODULES: . contrib/otel contrib/prometheus contrib/protovalidate examples/quickstart examples/orders examples/billing integration
 
 tasks:
   default:
@@ -25,8 +25,8 @@ tasks:
       - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_VERSION}}
 
   plugin:
-    desc: Build the plugin into .bin
-    cmds: ['go build -o {{.BIN}}/ ./cmd/protoc-gen-go-protonats']
+    desc: Build the plugins and the command line tool into .bin
+    cmds: ['go build -o {{.BIN}}/ ./cmd/...']
 
   generate:
     desc: Regenerate all checked-in code
@@ -38,13 +38,14 @@ tasks:
       - '{{.WITH_TOOLS}} buf generate --template examples/orders/buf.gen.yaml'
       - '{{.WITH_TOOLS}} buf generate --template examples/billing/buf.gen.yaml'
       - '{{.WITH_TOOLS}} buf generate --template integration/buf.gen.yaml'
+      - '{{.WITH_TOOLS}} buf generate --template integration/buf.gen.docs.yaml'
 
   generate:check:
     desc: Fail when the checked-in code is out of date
     cmds:
       - task: generate
-      - git diff --exit-code -- '*.pb.go'
-      - test -z "$(git ls-files --others --exclude-standard -- '*.pb.go')"
+      - git diff --exit-code -- '*.pb.go' integration/testdata/asyncapi
+      - test -z "$(git ls-files --others --exclude-standard -- '*.pb.go' integration/testdata/asyncapi)"
 
   lint:
     desc: Run all linters
@@ -58,18 +59,18 @@ tasks:
     desc: Run all tests
     cmds:
       - for: {var: MODULES}
-        cmd: cd {{.ITEM}} && go test ./...
+        cmd: '{{.WITH_TOOLS}} cd {{.ITEM}} && go test ./...'
 
   test:race:
     desc: Run all tests with the race detector
     cmds:
       - for: {var: MODULES}
-        cmd: cd {{.ITEM}} && go test -race ./...
+        cmd: '{{.WITH_TOOLS}} cd {{.ITEM}} && go test -race ./...'
 
   fuzz:
     desc: Fuzz the wire format decoders for a short time
     cmds:
-      - for: [FuzzEscape, FuzzReadContext, FuzzReadResponse]
+      - for: [FuzzEscape, FuzzReadContext, FuzzReadResponse, FuzzReadStream]
         cmd: go test ./internal/protocol -run '^$' -fuzz '^{{.ITEM}}$' -fuzztime {{.TIME | default "30s"}}
 
   bench:
@@ -85,8 +86,11 @@ tasks:
   breaking:
     desc: Compare the option schemas with a base, by default the main branch
     cmds:
+      # Buf cannot clone a repository that uses SHA-256 object names.
       - |
-        {{.WITH_TOOLS}} buf breaking proto --against '{{.AGAINST | default ".git#branch=main,subdir=proto"}}'
+        base=$(mktemp -d) && trap 'rm -rf "$base"' EXIT
+        git archive '{{.BASE | default "main"}}' proto | tar -x -C "$base"
+        {{.WITH_TOOLS}} buf breaking proto --against "$base/proto"
 
   ci:
     desc: Everything that CI checks

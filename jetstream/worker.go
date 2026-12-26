@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -37,6 +38,7 @@ type worker struct {
 	cons   jetstream.Consumer
 	broker jetstream.ConsumerConfig // as configured on the server
 	base   context.Context          // canceled by a forced stop
+	failed atomic.Pointer[error]    // the last pull failed
 }
 
 func (w *worker) open(ctx context.Context) error {
@@ -91,8 +93,10 @@ func (w *worker) run(ctx context.Context) {
 		}
 		if err == nil {
 			failures = 0
+			w.failed.Store(nil)
 			continue
 		}
+		w.failed.Store(&err)
 		w.report(ctx, "", fmt.Errorf("pull: %w", err))
 		failures++
 		select {

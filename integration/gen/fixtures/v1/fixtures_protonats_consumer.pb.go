@@ -47,6 +47,35 @@ func RegisterPingHandler(r pubsub.Registrar, handler func(context.Context, *Ping
 	}, func() *Ping { return new(Ping) }, handler, opts...))
 }
 
+// RegisterMovedHandler consumes fixtures.v1.Moved events with a durable consumer and acknowledges them automatically.
+func RegisterMovedHandler(r jetstream.Registrar, durable string, handler func(context.Context, *Moved) error, opts ...jetstream.ConsumerOption) {
+	r.RegisterConsumer(jetstream.NewConsumer(jetstream.ConsumerDescriptor{
+		MessageType:    "fixtures.v1.Moved",
+		Stream:         "FIX",
+		Durable:        durable,
+		FilterSubjects: []string{"fix.js.moved.*.*.*"},
+	}, func() *Moved { return new(Moved) }, handler, opts...))
+}
+
+// RegisterMovedManualHandler is like RegisterMovedHandler, but handler settles the message itself.
+func RegisterMovedManualHandler(r jetstream.Registrar, durable string, handler func(context.Context, *Moved, *jetstream.Message) error, opts ...jetstream.ConsumerOption) {
+	r.RegisterConsumer(jetstream.NewManualConsumer(jetstream.ConsumerDescriptor{
+		MessageType:    "fixtures.v1.Moved",
+		Stream:         "FIX",
+		Durable:        durable,
+		FilterSubjects: []string{"fix.js.moved.*.*.*"},
+	}, func() *Moved { return new(Moved) }, handler, opts...))
+}
+
+// RegisterSeenHandler subscribes handler to fixtures.v1.Seen events. Every subscriber receives
+// every event unless pubsub.WithQueueGroup is used.
+func RegisterSeenHandler(r pubsub.Registrar, handler func(context.Context, *Seen) error, opts ...pubsub.SubscribeOption) {
+	r.RegisterSubscription(pubsub.NewSubscription(pubsub.SubscriptionDescriptor{
+		MessageType: "fixtures.v1.Seen",
+		Subject:     "fix.seen.*",
+	}, func() *Seen { return new(Seen) }, handler, opts...))
+}
+
 // WorkerConsumers handles the events of fixtures.v1.Worker.
 type WorkerConsumers interface {
 	// Do is acknowledged by the handler.
@@ -135,5 +164,34 @@ func Worker_Everything_Subscription() pubsub.SubscriptionDescriptor {
 			QueueGroup:  new(""),
 			Concurrency: new(4),
 		},
+	}
+}
+
+// MoverConsumers handles the events of fixtures.v1.Mover.
+type MoverConsumers interface {
+	// Move inherits the wildcard subject of the event.
+	Move(ctx context.Context, event *Moved) error
+}
+
+// MoverConsumerRegistrar is what RegisterMoverConsumers needs. *protonats.App implements it.
+type MoverConsumerRegistrar interface {
+	jetstream.Registrar
+}
+
+// RegisterMoverConsumers registers all consumers of fixtures.v1.Mover.
+func RegisterMoverConsumers(r MoverConsumerRegistrar, h MoverConsumers) {
+	r.RegisterConsumer(jetstream.NewConsumer(Mover_Move_Consumer(), func() *Moved { return new(Moved) }, h.Move))
+}
+
+// Mover_Move_Consumer returns the protobuf declaration of fixtures.v1.Mover.Move.
+func Mover_Move_Consumer() jetstream.ConsumerDescriptor {
+	return jetstream.ConsumerDescriptor{
+		Service:        "fixtures.v1.Mover",
+		Method:         "Move",
+		MessageType:    "fixtures.v1.Moved",
+		Stream:         "FIX",
+		Durable:        "move",
+		FilterSubjects: []string{"fix.js.moved.*.*.*"},
+		Settings:       config.Consumer{},
 	}
 }

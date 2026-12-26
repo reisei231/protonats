@@ -202,9 +202,22 @@ func (r *Resolver) Service(name string, base Service) (Service, error) {
 // Method resolves an RPC method. base comes from protobuf, with the protobuf
 // service defaults already applied.
 func (r *Resolver) Method(service, method string, base Method) (Method, error) {
+	return r.method(service, method, base, true)
+}
+
+// StreamMethod is like Method, but ignores service-wide timeouts, which are
+// meant for unary methods.
+func (r *Resolver) StreamMethod(service, method string, base Method) (Method, error) {
+	return r.method(service, method, base, false)
+}
+
+func (r *Resolver) method(service, method string, base Method, unary bool) (Method, error) {
 	out := base
 	apply := func(s Service, m Method) {
-		merge(&out, Method{QueueGroup: s.QueueGroup, Timeout: s.Timeout})
+		merge(&out, Method{QueueGroup: s.QueueGroup})
+		if unary {
+			merge(&out, Method{Timeout: s.Timeout})
+		}
 		merge(&out, m)
 	}
 	err := r.layers(func(c *Config) {

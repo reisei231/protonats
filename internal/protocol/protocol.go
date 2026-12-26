@@ -34,6 +34,12 @@ const (
 	HeaderMessage       = "Protonats-Message"
 	HeaderMessageType   = "Protonats-Message-Type"
 	HeaderMetaPrefix    = "Protonats-Meta-"
+	HeaderStream        = "Protonats-Stream"
+	HeaderStreamID      = "Protonats-Stream-Id"
+	HeaderStreamSeq     = "Protonats-Stream-Seq"
+	HeaderStreamWindow  = "Protonats-Stream-Window"
+	HeaderStreamIdle    = "Protonats-Stream-Idle-Timeout"
+	HeaderStreamControl = "Protonats-Stream-Control"
 	HeaderTraceParent   = "traceparent"
 	HeaderTraceState    = "tracestate"
 

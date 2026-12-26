@@ -4,10 +4,13 @@
 |---|---|---|
 | `middleware.UnaryServer` | around an RPC handler, after decoding | `WithUnaryServerMiddleware`, `rpc.WithServerMiddleware` |
 | `middleware.UnaryClient` | once per call, around all attempts | `WithUnaryClientMiddleware`, `rpc.WithClientMiddleware` |
+| `middleware.StreamServer` | around a streaming handler | `WithStreamServerMiddleware`, `rpc.WithStreamServerMiddleware` |
+| `middleware.StreamClient` | around opening a stream | `WithStreamClientMiddleware`, `rpc.WithStreamClientMiddleware` |
 | `middleware.Publisher` | before encoding an event | `pubsub.` or `jetstream.WithPublisherMiddleware` on the publisher |
 | `middleware.Consumer` | around an event handler, for each delivery | `WithConsumerMiddleware` in `App`, `pubsub` and `jetstream` |
 
 The first middleware is the outermost one. Panic recovery is always installed around the server and consumer chains.
+Stream middleware can wrap the `ServerStream` or `ClientStream` to see single messages.
 
 ```go
 func Validate() middleware.UnaryServer {
@@ -38,4 +41,4 @@ stream, the sequence, the headers and the delivery number for this. Handlers get
 Metadata comes from the peer and is not an authenticated identity. Use NATS accounts and permissions, or verify a token in
 middleware.
 
-Ready-made logging, metrics and tracing adapters are planned for v0.2.
+Ready-made logging, metrics, tracing and validation middleware is described in [Integrations](integrations.md).

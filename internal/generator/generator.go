@@ -6,7 +6,6 @@
 package generator
 
 import (
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,12 +40,11 @@ func Generate(p *protogen.Plugin) error {
 	p.SupportedEditionsMinimum = descriptorpb.Edition_EDITION_PROTO2
 	p.SupportedEditionsMaximum = descriptorpb.Edition_EDITION_2023
 
-	b := &builder{plugin: p, streams: map[string]streamModel{}}
-	files := b.build()
-	if len(b.errs) > 0 {
-		return errors.Join(b.errs...)
+	c, err := Load(p)
+	if err != nil {
+		return err
 	}
-	for _, f := range files {
+	for _, f := range c.files {
 		f.emitRPC(p)
 		f.emitPublishers(p)
 		f.emitConsumers(p)
@@ -203,6 +201,9 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 			if m.desc.Idempotent {
 				g.P("Idempotent: true,")
 			}
+			if m.desc.ServerStreaming {
+				g.P("ServerStreaming: true,")
+			}
 			if c := m.desc.Settings; c != (config.Method{}) {
 				g.P("Settings: ", g.id(configPkg, "Method"), "{")
 				g.optString("QueueGroup", c.QueueGroup)
@@ -211,6 +212,8 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 				g.optDuration("InitialBackoff", c.InitialBackoff)
 				g.optDuration("MaxBackoff", c.MaxBackoff)
 				g.optDuration("AttemptTimeout", c.AttemptTimeout)
+				g.optInt("StreamWindow", c.StreamWindow)
+				g.optDuration("IdleTimeout", c.IdleTimeout)
 				g.P("},")
 			}
 			g.P("},")
@@ -225,7 +228,7 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 		g.P("type ", n, "NATSClient interface {")
 		for _, m := range s.rpcs {
 			g.comments(m.method.Comments.Leading, deprecated(m.method))
-			g.P(m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ", opts ...", g.id(rpcPkg, "CallOption"), ") (*", m.method.Output.GoIdent, ", error)")
+			g.P(m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ", opts ...", g.id(rpcPkg, "CallOption"), ") (", g.clientResult(m), ", error)")
 		}
 		g.P("}")
 		g.P()
@@ -243,7 +246,13 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 		g.P("}")
 		g.P()
 		for i, m := range s.rpcs {
-			g.P("func (c *", impl, ") ", m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ", opts ...", g.id(rpcPkg, "CallOption"), ") (*", m.method.Output.GoIdent, ", error) {")
+			g.P("func (c *", impl, ") ", m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ", opts ...", g.id(rpcPkg, "CallOption"), ") (", g.clientResult(m), ", error) {")
+			if m.desc.ServerStreaming {
+				g.P("return ", g.id(rpcPkg, "OpenStream"), "(ctx, c.caller, c.desc.Methods[", i, "], in, func() *", m.method.Output.GoIdent, " { return new(", m.method.Output.GoIdent, ") }, opts...)")
+				g.P("}")
+				g.P()
+				continue
+			}
 			g.P("out := new(", m.method.Output.GoIdent, ")")
 			g.P("if err := c.caller.Call(ctx, c.desc.Methods[", i, "], in, out, opts...); err != nil {")
 			g.P("return nil, err")
@@ -258,6 +267,10 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 		g.P("type ", n, "NATSServer interface {")
 		for _, m := range s.rpcs {
 			g.comments(m.method.Comments.Leading, deprecated(m.method))
+			if m.desc.ServerStreaming {
+				g.P(m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ", stream ", g.serverStream(m), ") error")
+				continue
+			}
 			g.P(m.method.GoName, "(ctx ", ctx, ", in *", m.method.Input.GoIdent, ") (*", m.method.Output.GoIdent, ", error)")
 		}
 		g.P("}")
@@ -267,8 +280,14 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 		g.P()
 		for _, m := range s.rpcs {
 			g.P("// ", m.method.GoName, " returns an Unimplemented error.")
-			g.P("func (Unimplemented", n, "NATSServer) ", m.method.GoName, "(", ctx, ", *", m.method.Input.GoIdent, ") (*", m.method.Output.GoIdent, ", error) {")
-			g.P("return nil, ", g.id(statusPkg, "New"), "(", g.id(statusPkg, "Unimplemented"), ", ", strconv.Quote("method "+m.desc.Name+" is not implemented"), ")")
+			result := "return nil, "
+			if m.desc.ServerStreaming {
+				result = "return "
+				g.P("func (Unimplemented", n, "NATSServer) ", m.method.GoName, "(", ctx, ", *", m.method.Input.GoIdent, ", ", g.serverStream(m), ") error {")
+			} else {
+				g.P("func (Unimplemented", n, "NATSServer) ", m.method.GoName, "(", ctx, ", *", m.method.Input.GoIdent, ") (*", m.method.Output.GoIdent, ", error) {")
+			}
+			g.P(result, g.id(statusPkg, "New"), "(", g.id(statusPkg, "Unimplemented"), ", ", strconv.Quote("method "+m.desc.Name+" is not implemented"), ")")
 			g.P("}")
 			g.P()
 		}
@@ -279,13 +298,29 @@ func (f *fileModel) emitRPC(p *protogen.Plugin) {
 		g.P("Descriptor: desc,")
 		g.P("Methods: []", g.id(rpcPkg, "Method"), "{")
 		for i, m := range s.rpcs {
-			g.P(g.id(rpcPkg, "NewMethod"), "(desc.Methods[", i, "], func() *", m.method.Input.GoIdent, " { return new(", m.method.Input.GoIdent, ") }, srv.", m.method.GoName, "),")
+			ctor := "NewMethod"
+			if m.desc.ServerStreaming {
+				ctor = "NewServerStreamMethod"
+			}
+			g.P(g.id(rpcPkg, ctor), "(desc.Methods[", i, "], func() *", m.method.Input.GoIdent, " { return new(", m.method.Input.GoIdent, ") }, srv.", m.method.GoName, "),")
 		}
 		g.P("},")
 		g.P("})")
 		g.P("}")
 		g.P()
 	}
+}
+
+func (g out) clientResult(m rpcModel) string {
+	t := "*" + g.QualifiedGoIdent(m.method.Output.GoIdent)
+	if m.desc.ServerStreaming {
+		return "*" + g.id(rpcPkg, "ClientStream") + "[" + t + "]"
+	}
+	return t
+}
+
+func (g out) serverStream(m rpcModel) string {
+	return "*" + g.id(rpcPkg, "ServerStream") + "[*" + g.QualifiedGoIdent(m.method.Output.GoIdent) + "]"
 }
 
 func (g out) publisher(name, doc, subjectExpr, stream string, js bool, msg *protogen.Message) {
@@ -337,8 +372,17 @@ func (f *fileModel) emitPublishers(p *protogen.Plugin) {
 	for _, e := range f.events {
 		n := e.msg.GoIdent.GoName
 		full := string(e.msg.Desc.FullName())
-		g.P("// ", n, "Subject is the subject of ", full, " events.")
-		g.P("const ", n, "Subject = ", strconv.Quote(e.subject))
+		if e.pattern == e.subject {
+			g.P("// ", n, "Subject is the subject of ", full, " events.")
+			g.P("const ", n, "Subject = ", strconv.Quote(e.subject))
+		} else {
+			g.P("// ", n, "Subject is the subject template of ", full, " events. The publisher")
+			g.P("// replaces the references with the fields of the event.")
+			g.P("const ", n, "Subject = ", strconv.Quote(e.subject))
+			g.P()
+			g.P("// ", n, "SubjectPattern matches the subjects of all ", full, " events.")
+			g.P("const ", n, "SubjectPattern = ", strconv.Quote(e.pattern))
+		}
 		g.P()
 		isJS := e.transport == protonatsv1.Transport_JETSTREAM
 		doc := "publishes " + full + " events over NATS Core."
@@ -400,7 +444,7 @@ func (f *fileModel) emitConsumers(p *protogen.Plugin) {
 			g.P("func Register", n, "Handler(r ", g.id(pubsubPkg, "Registrar"), ", handler func(", ctx, ", *", e.msg.GoIdent, ") error, opts ...", g.id(pubsubPkg, "SubscribeOption"), ") {")
 			g.P("r.RegisterSubscription(", g.id(pubsubPkg, "NewSubscription"), "(", g.id(pubsubPkg, "SubscriptionDescriptor"), "{")
 			g.P("MessageType: ", strconv.Quote(full), ",")
-			g.P("Subject: ", strconv.Quote(e.subject), ",")
+			g.P("Subject: ", strconv.Quote(e.pattern), ",")
 			g.P(append(append([]any{"}, "}, newMsg()...), ", handler, opts...))")...)
 			g.P("}")
 			g.P()
@@ -419,7 +463,7 @@ func (f *fileModel) emitConsumers(p *protogen.Plugin) {
 			g.P("MessageType: ", strconv.Quote(full), ",")
 			g.P("Stream: ", strconv.Quote(e.stream), ",")
 			g.P("Durable: durable,")
-			g.P("FilterSubjects: ", quoteList([]string{e.subject}), ",")
+			g.P("FilterSubjects: ", quoteList([]string{e.pattern}), ",")
 			g.P(append(append([]any{"}, "}, newMsg()...), ", handler, opts...))")...)
 			g.P("}")
 			g.P()

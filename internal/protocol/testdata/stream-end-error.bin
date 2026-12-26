@@ -1,0 +1,12 @@
+NATS/1.0
+Protonats-Message: no%20such%20user%0A100%25
+Protonats-Request-Id: req-3
+Protonats-Status: 5
+Protonats-Stream: end
+Protonats-Stream-Id: s1
+Protonats-Stream-Seq: 1
+Protonats-Version: 1
+
+
+2
+,type.googleapis.com/google.protobuf.Duration

@@ -12,8 +12,9 @@ The schema with comments on every field is [options.proto](../proto/protonats/v1
 
 ## Rules
 
-- Every unary method is an RPC unless it has the `consumer` option. Returning `google.protobuf.Empty` alone changes
-  nothing. `rpc` and `consumer` are mutually exclusive, and a consumer must return `Empty`.
+- Every unary or server streaming method is an RPC unless it has the `consumer` option. Returning
+  `google.protobuf.Empty` alone changes nothing. `rpc` and `consumer` are mutually exclusive, and a consumer must return
+  `Empty`.
 - Consumer settings are resolved in the order event, service, method. The service contributes only `queue_group`, and only
   to Core consumers, so it cannot redirect an imported event.
 - Another transport than the event's needs a subject in the method.
@@ -31,6 +32,7 @@ The schema with comments on every field is [options.proto](../proto/protonats/v1
 | Queue group | `<package>.<Service>`; an empty value disables queueing |
 | RPC timeout, attempts | 5s, 1 |
 | Retry backoff | 100ms doubling up to 2s, with jitter |
+| Stream window, idle timeout, timeout | 64, 15s, none |
 | Core concurrency | 1 |
 | JetStream concurrency, batch size, pull timeout | 10, 10, 5s |
 | `ack_wait`, `max_deliver`, `max_ack_pending` | 30s, -1 (unlimited), 1000 |
@@ -41,12 +43,31 @@ The schema with comments on every field is [options.proto](../proto/protonats/v1
 Retries need both `idempotent: true` and `retry.max_attempts` above 1. `idempotent` is a promise by the author; nothing is
 deduplicated.
 
-## Mixed contracts
+## Subject templates
 
-Streaming methods are errors. Leave gRPC-only parts out explicitly:
+The subject of an event can refer to fields of the message:
 
 ```proto
-rpc Watch(WatchRequest) returns (stream Event) {
+option (protonats.v1.event) = {
+  transport: JETSTREAM
+  stream: "ORDERS"
+  subject: "orders.{tenant_id}.{customer.id}.created"
+};
+```
+
+- A reference takes a whole token. The field is a singular string, integer, bool or enum, possibly inside other messages.
+- Publishing fails before anything is sent when a value is empty, absent, an unknown enum number, or contains `.`, `*`, `>`,
+  whitespace or control characters, or when the subject is longer than 1024 bytes. Values are never escaped or replaced.
+- Consumers subscribe to `orders.*.*.created` unless they declare subjects of their own, which are plain NATS subjects.
+- Generated code has the constants `<Message>Subject` (the template) and `<Message>SubjectPattern` (for subscriptions). Do not put secrets or personal data into subjects:
+  they appear in server logs, monitoring and permissions.
+
+## Mixed contracts
+
+Methods with a client stream are errors. Leave gRPC-only parts out explicitly:
+
+```proto
+rpc Chat(stream ChatRequest) returns (stream ChatResponse) {
   option (protonats.v1.rpc) = {exclude: true};
 }
 ```

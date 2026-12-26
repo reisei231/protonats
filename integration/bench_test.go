@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"math"
 	"sync"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/reisei231/protonats/config"
 	ordersv1 "github.com/reisei231/protonats/examples/orders/gen/orders/v1"
 	usersv1 "github.com/reisei231/protonats/examples/quickstart/gen/users/v1"
+	fixturesv1 "github.com/reisei231/protonats/integration/gen/fixtures/v1"
 )
 
 func BenchmarkRPC(b *testing.B) {
@@ -86,4 +88,34 @@ func BenchmarkJetStreamConsume(b *testing.B) {
 		}
 	}
 	wg.Wait()
+}
+
+// BenchmarkStream measures one message of a long stream.
+func BenchmarkStream(b *testing.B) {
+	srv := startServer(b)
+	serveCounter(b, connect(b, srv), countAll)
+	s, err := counterClient(connect(b, srv)).Count(context.Background(), &fixturesv1.CountRequest{To: math.MaxInt32})
+	must(b, err)
+	defer s.Close()
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := s.Recv(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkStreamOpen measures opening a stream and reading it to its end.
+func BenchmarkStreamOpen(b *testing.B) {
+	srv := startServer(b)
+	serveCounter(b, connect(b, srv), countAll)
+	c := counterClient(connect(b, srv))
+	b.ReportAllocs()
+	for b.Loop() {
+		s, err := c.Count(context.Background(), &fixturesv1.CountRequest{To: 1})
+		must(b, err)
+		if n, err := collect(s); err != nil || len(n) != 1 {
+			b.Fatal(n, err)
+		}
+	}
 }

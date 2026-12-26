@@ -26,6 +26,52 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Moved_Region int32
+
+const (
+	Moved_REGION_UNSPECIFIED Moved_Region = 0
+	Moved_REGION_NORTH       Moved_Region = 1
+)
+
+// Enum value maps for Moved_Region.
+var (
+	Moved_Region_name = map[int32]string{
+		0: "REGION_UNSPECIFIED",
+		1: "REGION_NORTH",
+	}
+	Moved_Region_value = map[string]int32{
+		"REGION_UNSPECIFIED": 0,
+		"REGION_NORTH":       1,
+	}
+)
+
+func (x Moved_Region) Enum() *Moved_Region {
+	p := new(Moved_Region)
+	*p = x
+	return p
+}
+
+func (x Moved_Region) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Moved_Region) Descriptor() protoreflect.EnumDescriptor {
+	return file_fixtures_v1_fixtures_proto_enumTypes[0].Descriptor()
+}
+
+func (Moved_Region) Type() protoreflect.EnumType {
+	return &file_fixtures_v1_fixtures_proto_enumTypes[0]
+}
+
+func (x Moved_Region) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Moved_Region.Descriptor instead.
+func (Moved_Region) EnumDescriptor() ([]byte, []int) {
+	return file_fixtures_v1_fixtures_proto_rawDescGZIP(), []int{3, 0}
+}
+
 type Outer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
@@ -158,6 +204,216 @@ func (x *Task) GetId() string {
 	return ""
 }
 
+// Moved has a subject built from its fields.
+type Moved struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Region        Moved_Region           `protobuf:"varint,1,opt,name=region,proto3,enum=fixtures.v1.Moved_Region" json:"region,omitempty"`
+	Task          *Task                  `protobuf:"bytes,2,opt,name=task,proto3" json:"task,omitempty"`
+	Level         *int64                 `protobuf:"varint,3,opt,name=level,proto3,oneof" json:"level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Moved) Reset() {
+	*x = Moved{}
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Moved) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Moved) ProtoMessage() {}
+
+func (x *Moved) ProtoReflect() protoreflect.Message {
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Moved.ProtoReflect.Descriptor instead.
+func (*Moved) Descriptor() ([]byte, []int) {
+	return file_fixtures_v1_fixtures_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Moved) GetRegion() Moved_Region {
+	if x != nil {
+		return x.Region
+	}
+	return Moved_REGION_UNSPECIFIED
+}
+
+func (x *Moved) GetTask() *Task {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
+func (x *Moved) GetLevel() int64 {
+	if x != nil && x.Level != nil {
+		return *x.Level
+	}
+	return 0
+}
+
+// Seen is the Core counterpart of Moved.
+type Seen struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	By            string                 `protobuf:"bytes,1,opt,name=by,proto3" json:"by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Seen) Reset() {
+	*x = Seen{}
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Seen) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Seen) ProtoMessage() {}
+
+func (x *Seen) ProtoReflect() protoreflect.Message {
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Seen.ProtoReflect.Descriptor instead.
+func (*Seen) Descriptor() ([]byte, []int) {
+	return file_fixtures_v1_fixtures_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Seen) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+type CountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          int32                  `protobuf:"varint,1,opt,name=from,proto3" json:"from,omitempty"`
+	To            int32                  `protobuf:"varint,2,opt,name=to,proto3" json:"to,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CountRequest) Reset() {
+	*x = CountRequest{}
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CountRequest) ProtoMessage() {}
+
+func (x *CountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CountRequest.ProtoReflect.Descriptor instead.
+func (*CountRequest) Descriptor() ([]byte, []int) {
+	return file_fixtures_v1_fixtures_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CountRequest) GetFrom() int32 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+func (x *CountRequest) GetTo() int32 {
+	if x != nil {
+		return x.To
+	}
+	return 0
+}
+
+type Number struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Value         int32                  `protobuf:"varint,1,opt,name=value,proto3" json:"value,omitempty"`
+	Padding       []byte                 `protobuf:"bytes,2,opt,name=padding,proto3" json:"padding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Number) Reset() {
+	*x = Number{}
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Number) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Number) ProtoMessage() {}
+
+func (x *Number) ProtoReflect() protoreflect.Message {
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Number.ProtoReflect.Descriptor instead.
+func (*Number) Descriptor() ([]byte, []int) {
+	return file_fixtures_v1_fixtures_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Number) GetValue() int32 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *Number) GetPadding() []byte {
+	if x != nil {
+		return x.Padding
+	}
+	return nil
+}
+
 // Nested event with presence.
 type Outer_Happened struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -168,7 +424,7 @@ type Outer_Happened struct {
 
 func (x *Outer_Happened) Reset() {
 	*x = Outer_Happened{}
-	mi := &file_fixtures_v1_fixtures_proto_msgTypes[3]
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -180,7 +436,7 @@ func (x *Outer_Happened) String() string {
 func (*Outer_Happened) ProtoMessage() {}
 
 func (x *Outer_Happened) ProtoReflect() protoreflect.Message {
-	mi := &file_fixtures_v1_fixtures_proto_msgTypes[3]
+	mi := &file_fixtures_v1_fixtures_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -216,7 +472,23 @@ const file_fixtures_v1_fixtures_proto_rawDesc = "" +
 	"\x04Ping\x12\f\n" +
 	"\x01n\x18\x01 \x01(\x05R\x01n:\x13\xa2\xef\x18\x0f\x1a\rfix.core.ping\"\x16\n" +
 	"\x04Task\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id2\xc3\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xee\x01\n" +
+	"\x05Moved\x121\n" +
+	"\x06region\x18\x01 \x01(\x0e2\x19.fixtures.v1.Moved.RegionR\x06region\x12%\n" +
+	"\x04task\x18\x02 \x01(\v2\x11.fixtures.v1.TaskR\x04task\x12\x19\n" +
+	"\x05level\x18\x03 \x01(\x03H\x00R\x05level\x88\x01\x01\"2\n" +
+	"\x06Region\x12\x16\n" +
+	"\x12REGION_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fREGION_NORTH\x10\x01:2\xa2\xef\x18.\x12\x03FIX\x1a'fix.js.moved.{region}.{task.id}.{level}B\b\n" +
+	"\x06_level\"+\n" +
+	"\x04Seen\x12\x0e\n" +
+	"\x02by\x18\x01 \x01(\tR\x02by:\x13\xa2\xef\x18\x0f\x1a\rfix.seen.{by}\"2\n" +
+	"\fCountRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\x05R\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\x05R\x02to\"8\n" +
+	"\x06Number\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\x05R\x05value\x12\x18\n" +
+	"\apadding\x18\x02 \x01(\fR\apadding2\xc3\x01\n" +
 	"\x04Echo\x12G\n" +
 	"\x03Say\x12\x12.fixtures.v1.Outer\x1a\x12.fixtures.v1.Outer\"\x18\xb2\xef\x18\x14 \x01*\x10\b\x03\x12\x05\x10\x80\xad\xe2\x04\"\x05\x10\x80\x84\xaf_\x127\n" +
 	"\x05Clear\x12\x16.google.protobuf.Empty\x1a\x16.google.protobuf.Empty\x129\n" +
@@ -224,7 +496,11 @@ const file_fixtures_v1_fixtures_proto_rawDesc = "" +
 	"\bInternal\x122\n" +
 	"\x04Chat\x12\x12.fixtures.v1.Outer\x1a\x12.fixtures.v1.Outer(\x010\x01\x1a\x06\xaa\xef\x18\x02\b\x0125\n" +
 	"\x06Second\x12+\n" +
-	"\x03Say\x12\x11.fixtures.v1.Task\x1a\x11.fixtures.v1.Task2\xb7\x03\n" +
+	"\x03Say\x12\x11.fixtures.v1.Task\x1a\x11.fixtures.v1.Task2\xd4\x01\n" +
+	"\aCounter\x129\n" +
+	"\x05Count\x12\x19.fixtures.v1.CountRequest\x1a\x13.fixtures.v1.Number0\x01\x12L\n" +
+	"\x04Slow\x12\x19.fixtures.v1.CountRequest\x1a\x13.fixtures.v1.Number\"\x12\xb2\xef\x18\x0e\x1a\x02\b\x020\x04:\x06\x10\x80Ɔ\x8f\x010\x01\x126\n" +
+	"\x04Last\x12\x19.fixtures.v1.CountRequest\x1a\x13.fixtures.v1.Number\x1a\b\xaa\xef\x18\x04\"\x02\b\x012\xb7\x03\n" +
 	"\x06Worker\x12\\\n" +
 	"\x02Do\x12\x11.fixtures.v1.Task\x1a\x16.google.protobuf.Empty\"+\xba\xef\x18'\b\x02\x12\x03FIX\x1a\vfix.js.taskR\x02dob\x02\b\x01\x88\x02\x02\x92\x02\x05\x10\x80\x84\xaf_\x12\x91\x01\n" +
 	"\x05Retry\x12\x11.fixtures.v1.Task\x1a\x16.google.protobuf.Empty\"]\xba\xef\x18Y\x12\x03FIX\"\x0efix.js.retry.*\"\ffix.js.againR\x05retryb\x02\b\x01x\x01\x80\x02\x03\x9a\x02\x0e\n" +
@@ -233,7 +509,10 @@ const file_fixtures_v1_fixtures_proto_rawDesc = "" +
 	"\tScheduled\x12\x11.fixtures.v1.Task\x1a\x16.google.protobuf.Empty\"4\xba\xef\x180\x12\x03FIX\x1a\x10fix.js.scheduledR\tscheduledh\x05x\x02\x82\x01\x02\b\x01\x82\x01\x02\b\x05\x12M\n" +
 	"\n" +
 	"Everything\x12\x11.fixtures.v1.Ping\x1a\x16.google.protobuf.Empty\"\x14\xba\xef\x18\x10\x1a\n" +
-	"fix.core.**\x000\x04B\xaa\x01\x9a\xef\x18)\n" +
+	"fix.core.**\x000\x042G\n" +
+	"\x05Mover\x12>\n" +
+	"\x04Move\x12\x12.fixtures.v1.Moved\x1a\x16.google.protobuf.Empty\"\n" +
+	"\xba\xef\x18\x06R\x04moveB\xaa\x01\x9a\xef\x18)\n" +
 	"\x03FIX\x12\bfix.js.>\x1a\rtest \"stream\"(\x02H\xe8\aP\x01Z\x02\b\n" +
 	"\x9a\xef\x18\x14\n" +
 	"\aFIX_DLQ\x12\afix.dlq(\x02\x9a\xef\x18\x1a\n" +
@@ -251,38 +530,54 @@ func file_fixtures_v1_fixtures_proto_rawDescGZIP() []byte {
 	return file_fixtures_v1_fixtures_proto_rawDescData
 }
 
-var file_fixtures_v1_fixtures_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_fixtures_v1_fixtures_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_fixtures_v1_fixtures_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_fixtures_v1_fixtures_proto_goTypes = []any{
-	(*Outer)(nil),          // 0: fixtures.v1.Outer
-	(*Ping)(nil),           // 1: fixtures.v1.Ping
-	(*Task)(nil),           // 2: fixtures.v1.Task
-	(*Outer_Happened)(nil), // 3: fixtures.v1.Outer.Happened
-	(*emptypb.Empty)(nil),  // 4: google.protobuf.Empty
+	(Moved_Region)(0),      // 0: fixtures.v1.Moved.Region
+	(*Outer)(nil),          // 1: fixtures.v1.Outer
+	(*Ping)(nil),           // 2: fixtures.v1.Ping
+	(*Task)(nil),           // 3: fixtures.v1.Task
+	(*Moved)(nil),          // 4: fixtures.v1.Moved
+	(*Seen)(nil),           // 5: fixtures.v1.Seen
+	(*CountRequest)(nil),   // 6: fixtures.v1.CountRequest
+	(*Number)(nil),         // 7: fixtures.v1.Number
+	(*Outer_Happened)(nil), // 8: fixtures.v1.Outer.Happened
+	(*emptypb.Empty)(nil),  // 9: google.protobuf.Empty
 }
 var file_fixtures_v1_fixtures_proto_depIdxs = []int32{
-	0, // 0: fixtures.v1.Echo.Say:input_type -> fixtures.v1.Outer
-	4, // 1: fixtures.v1.Echo.Clear:input_type -> google.protobuf.Empty
-	0, // 2: fixtures.v1.Echo.Watch:input_type -> fixtures.v1.Outer
-	0, // 3: fixtures.v1.Internal.Chat:input_type -> fixtures.v1.Outer
-	2, // 4: fixtures.v1.Second.Say:input_type -> fixtures.v1.Task
-	2, // 5: fixtures.v1.Worker.Do:input_type -> fixtures.v1.Task
-	2, // 6: fixtures.v1.Worker.Retry:input_type -> fixtures.v1.Task
-	2, // 7: fixtures.v1.Worker.Scheduled:input_type -> fixtures.v1.Task
-	1, // 8: fixtures.v1.Worker.Everything:input_type -> fixtures.v1.Ping
-	0, // 9: fixtures.v1.Echo.Say:output_type -> fixtures.v1.Outer
-	4, // 10: fixtures.v1.Echo.Clear:output_type -> google.protobuf.Empty
-	0, // 11: fixtures.v1.Echo.Watch:output_type -> fixtures.v1.Outer
-	0, // 12: fixtures.v1.Internal.Chat:output_type -> fixtures.v1.Outer
-	2, // 13: fixtures.v1.Second.Say:output_type -> fixtures.v1.Task
-	4, // 14: fixtures.v1.Worker.Do:output_type -> google.protobuf.Empty
-	4, // 15: fixtures.v1.Worker.Retry:output_type -> google.protobuf.Empty
-	4, // 16: fixtures.v1.Worker.Scheduled:output_type -> google.protobuf.Empty
-	4, // 17: fixtures.v1.Worker.Everything:output_type -> google.protobuf.Empty
-	9, // [9:18] is the sub-list for method output_type
-	0, // [0:9] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0,  // 0: fixtures.v1.Moved.region:type_name -> fixtures.v1.Moved.Region
+	3,  // 1: fixtures.v1.Moved.task:type_name -> fixtures.v1.Task
+	1,  // 2: fixtures.v1.Echo.Say:input_type -> fixtures.v1.Outer
+	9,  // 3: fixtures.v1.Echo.Clear:input_type -> google.protobuf.Empty
+	1,  // 4: fixtures.v1.Echo.Watch:input_type -> fixtures.v1.Outer
+	1,  // 5: fixtures.v1.Internal.Chat:input_type -> fixtures.v1.Outer
+	3,  // 6: fixtures.v1.Second.Say:input_type -> fixtures.v1.Task
+	6,  // 7: fixtures.v1.Counter.Count:input_type -> fixtures.v1.CountRequest
+	6,  // 8: fixtures.v1.Counter.Slow:input_type -> fixtures.v1.CountRequest
+	6,  // 9: fixtures.v1.Counter.Last:input_type -> fixtures.v1.CountRequest
+	3,  // 10: fixtures.v1.Worker.Do:input_type -> fixtures.v1.Task
+	3,  // 11: fixtures.v1.Worker.Retry:input_type -> fixtures.v1.Task
+	3,  // 12: fixtures.v1.Worker.Scheduled:input_type -> fixtures.v1.Task
+	2,  // 13: fixtures.v1.Worker.Everything:input_type -> fixtures.v1.Ping
+	4,  // 14: fixtures.v1.Mover.Move:input_type -> fixtures.v1.Moved
+	1,  // 15: fixtures.v1.Echo.Say:output_type -> fixtures.v1.Outer
+	9,  // 16: fixtures.v1.Echo.Clear:output_type -> google.protobuf.Empty
+	1,  // 17: fixtures.v1.Echo.Watch:output_type -> fixtures.v1.Outer
+	1,  // 18: fixtures.v1.Internal.Chat:output_type -> fixtures.v1.Outer
+	3,  // 19: fixtures.v1.Second.Say:output_type -> fixtures.v1.Task
+	7,  // 20: fixtures.v1.Counter.Count:output_type -> fixtures.v1.Number
+	7,  // 21: fixtures.v1.Counter.Slow:output_type -> fixtures.v1.Number
+	7,  // 22: fixtures.v1.Counter.Last:output_type -> fixtures.v1.Number
+	9,  // 23: fixtures.v1.Worker.Do:output_type -> google.protobuf.Empty
+	9,  // 24: fixtures.v1.Worker.Retry:output_type -> google.protobuf.Empty
+	9,  // 25: fixtures.v1.Worker.Scheduled:output_type -> google.protobuf.Empty
+	9,  // 26: fixtures.v1.Worker.Everything:output_type -> google.protobuf.Empty
+	9,  // 27: fixtures.v1.Mover.Move:output_type -> google.protobuf.Empty
+	15, // [15:28] is the sub-list for method output_type
+	2,  // [2:15] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_fixtures_v1_fixtures_proto_init() }
@@ -291,18 +586,20 @@ func file_fixtures_v1_fixtures_proto_init() {
 		return
 	}
 	file_fixtures_v1_fixtures_proto_msgTypes[3].OneofWrappers = []any{}
+	file_fixtures_v1_fixtures_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_fixtures_v1_fixtures_proto_rawDesc), len(file_fixtures_v1_fixtures_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      1,
+			NumMessages:   8,
 			NumExtensions: 0,
-			NumServices:   4,
+			NumServices:   6,
 		},
 		GoTypes:           file_fixtures_v1_fixtures_proto_goTypes,
 		DependencyIndexes: file_fixtures_v1_fixtures_proto_depIdxs,
+		EnumInfos:         file_fixtures_v1_fixtures_proto_enumTypes,
 		MessageInfos:      file_fixtures_v1_fixtures_proto_msgTypes,
 	}.Build()
 	File_fixtures_v1_fixtures_proto = out.File

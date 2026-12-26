@@ -1,0 +1,7 @@
+# The golden output of protoc-gen-protonats-asyncapi.
+version: v2
+plugins:
+  - local: protoc-gen-protonats-asyncapi
+    out: integration/testdata/asyncapi
+    strategy: all
+    opt: [title=Protonats fixtures, version=1.0.0]

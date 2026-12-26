@@ -7,7 +7,7 @@ and stops it. **Standalone components** do one job on a connection you already h
 
 | Component | Purpose | Generated functions that use it |
 |---|---|---|
-| `rpc.Client` | calls | `New<Service>NATSClient` |
+| `rpc.Client` | unary and streaming calls | `New<Service>NATSClient` |
 | `rpc.Server` | serves RPC | `Register<Service>NATSServer` |
 | `pubsub.Subscriber` | Core consumers | `Register<Message>Handler`, `Register<Service>Consumers` |
 | `jetstream.Subscriber` | durable consumers | `Register<Message>Handler`, `Register<Message>ManualHandler`, `Register<Service>Consumers` |
@@ -33,8 +33,9 @@ have both.
 
 - Register everything before `Start`. Registration afterwards panics.
 - `Start(ctx)` returns when subscriptions are active. `ctx` limits only the startup. After an error nothing is running.
-- `Stop(ctx)` stops accepting work and waits for running handlers. When `ctx` ends first, handler contexts are canceled,
-  unfinished JetStream messages stay unacknowledged and `ctx.Err()` is returned. It can be called repeatedly.
+- `Stop(ctx)` stops accepting work, closes `Draining()` of open streams and waits for running handlers. When `ctx` ends
+  first, handler contexts are canceled, unfinished JetStream messages stay unacknowledged and `ctx.Err()` is returned.
+  It can be called repeatedly.
 - `App.Run(ctx)` combines both. It blocks until `ctx` is canceled or the connection is closed for good, then stops within
   the shutdown timeout (30s by default). A clean stop returns nil.
 
@@ -60,6 +61,7 @@ a reconnect nats.go restores the subscriptions, and pull consumers continue.
 
 - `rpc.Server` runs at most `concurrency` handlers and lets at most `queue_size` requests wait. Everything above is
   answered with `ResourceExhausted` at once. A service can have a lower limit of its own.
+- Open server streams are limited by `max_streams`, not by `concurrency`.
 - A Core subscription runs `concurrency` handlers, 1 by default to keep the order. More events wait in the client's
   pending buffer; when that is full, NATS drops events and reports a slow consumer.
 - A JetStream worker never pulls more messages than it has free handlers.

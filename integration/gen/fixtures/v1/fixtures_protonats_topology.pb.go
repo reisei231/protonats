@@ -57,6 +57,11 @@ func Worker_Scheduled_ConsumerConfig() jetstream.ConsumerConfig {
 	return Worker_Scheduled_Consumer().Plan().Consumers[0].Config()
 }
 
+// Mover_Move_ConsumerConfig returns the broker configuration of a new move consumer.
+func Mover_Move_ConsumerConfig() jetstream.ConsumerConfig {
+	return Mover_Move_Consumer().Plan().Consumers[0].Config()
+}
+
 // FixturesTopology returns the resources declared in fixtures/v1/fixtures.proto, without runtime overrides.
 func FixturesTopology() topology.Plan {
 	p := topology.Plan{Streams: []topology.StreamSpec{
@@ -66,6 +71,7 @@ func FixturesTopology() topology.Plan {
 	p = p.Add(Worker_Do_Consumer().Plan())
 	p = p.Add(Worker_Retry_Consumer().Plan())
 	p = p.Add(Worker_Scheduled_Consumer().Plan())
+	p = p.Add(Mover_Move_Consumer().Plan())
 	return p
 }
 

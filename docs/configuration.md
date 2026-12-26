@@ -30,11 +30,12 @@ protonats:
     concurrency: 100          # all RPC handlers of the process
     queue_size: 100
     max_timeout: 30s          # cap for the budget requested by clients
+    max_streams: 1000         # open server streams
   services:
     billing.v1.BillingService:
       queue_group: billing    # RPC and Core consumers
-      concurrency: 50         # RPC
-      timeout: 5s             # RPC
+      concurrency: 50         # unary RPC
+      timeout: 5s             # unary RPC
       methods:
         GetInvoice:
           queue_group: billing
@@ -43,6 +44,9 @@ protonats:
           initial_backoff: 100ms
           max_backoff: 2s
           attempt_timeout: 1s
+        WatchInvoices:        # server streaming
+          stream_window: 64
+          idle_timeout: 15s
       consumers:
         ProcessOrder:
           concurrency: 20
@@ -62,6 +66,8 @@ protonats:
 
 Durations need a unit. `max_attempts`, the backoffs and `attempt_timeout` matter to clients; `timeout` matters to both
 sides.
+
+`protonats validate --config FILE --env` checks a configuration without starting the application.
 
 Without an explicit `max_timeout`, the cap is 30s, or the method timeout when that is longer.
 

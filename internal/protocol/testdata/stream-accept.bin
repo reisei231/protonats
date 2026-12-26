@@ -1,0 +1,10 @@
+NATS/1.0
+Protonats-Request-Id: req-3
+Protonats-Stream: accept
+Protonats-Stream-Control: _INBOX.ctl.s1
+Protonats-Stream-Id: s1
+Protonats-Stream-Idle-Timeout: 15000
+Protonats-Stream-Seq: 0
+Protonats-Stream-Window: 64
+Protonats-Version: 1
+

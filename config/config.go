@@ -22,6 +22,9 @@ const (
 	DefaultInitialBackoff    = 100 * time.Millisecond
 	DefaultMaxBackoff        = 2 * time.Second
 	DefaultServerConcurrency = 256
+	DefaultMaxStreams        = 1000
+	DefaultStreamWindow      = 64
+	DefaultIdleTimeout       = 15 * time.Second
 
 	DefaultCoreConcurrency = 1
 
@@ -62,14 +65,18 @@ type Server struct {
 	// requests are refused with ResourceExhausted. Defaults to Concurrency.
 	QueueSize *int `cfg:"queue_size"`
 	// MaxTimeout caps the time budget requested by a client.
+	// It does not apply to streams.
 	MaxTimeout *time.Duration `cfg:"max_timeout"`
+	// MaxStreams limits open server streams. They do not count towards
+	// Concurrency.
+	MaxStreams *int `cfg:"max_streams"`
 }
 
 // Service holds service-wide settings.
 type Service struct {
 	// QueueGroup applies to RPC methods and Core consumers.
 	QueueGroup *string `cfg:"queue_group"`
-	// Concurrency and Timeout apply to RPC methods only.
+	// Concurrency and Timeout apply to unary RPC methods only.
 	Concurrency *int           `cfg:"concurrency"`
 	Timeout     *time.Duration `cfg:"timeout"`
 	// Methods and Consumers are keyed by the protobuf method name.
@@ -81,12 +88,17 @@ type Service struct {
 type Method struct {
 	QueueGroup *string `cfg:"queue_group"`
 	// Timeout is the client's default deadline, and the server's budget for
-	// requests that carry no deadline.
+	// requests that carry no deadline. For a stream it limits the whole stream
+	// on both sides; without it, and with 0, a stream has no deadline.
 	Timeout        *time.Duration `cfg:"timeout"`
 	MaxAttempts    *int           `cfg:"max_attempts"`
 	InitialBackoff *time.Duration `cfg:"initial_backoff"`
 	MaxBackoff     *time.Duration `cfg:"max_backoff"`
 	AttemptTimeout *time.Duration `cfg:"attempt_timeout"`
+
+	// Server streaming only.
+	StreamWindow *int           `cfg:"stream_window"`
+	IdleTimeout  *time.Duration `cfg:"idle_timeout"`
 }
 
 // Consumer configures one event consumer. Only QueueGroup and Concurrency apply

@@ -16,14 +16,16 @@ import (
 	"github.com/reisei231/protonats/middleware"
 )
 
-// Publisher publishes to one subject and waits for the stream's confirmation.
-// Generated publishers wrap it. It is safe for concurrent use.
+// Publisher publishes to one subject, or to subjects built from the event, and
+// waits for the stream's confirmation. Generated publishers wrap it. It is safe
+// for concurrent use.
 type Publisher struct {
-	js      jetstream.JetStream
-	subject string
-	stream  string
-	timeout time.Duration
-	chain   []middleware.Publisher
+	js       jetstream.JetStream
+	subject  string
+	template *subject.Template // nil for a literal subject
+	stream   string
+	timeout  time.Duration
+	chain    []middleware.Publisher
 }
 
 // PublisherOption configures a Publisher.
@@ -47,12 +49,25 @@ func WithPublisherMiddleware(m ...middleware.Publisher) PublisherOption {
 }
 
 // NewPublisher is called by generated code.
-func NewPublisher(js jetstream.JetStream, stream, subject string, opts ...PublisherOption) *Publisher {
-	p := &Publisher{js: js, stream: stream, subject: subject, timeout: config.DefaultPublishTimeout}
+//
+// subj may refer to fields of the event, as in "orders.{tenant_id}.created".
+func NewPublisher(js jetstream.JetStream, stream, subj string, opts ...PublisherOption) *Publisher {
+	p := &Publisher{js: js, stream: stream, subject: subj, timeout: config.DefaultPublishTimeout}
+	if subject.IsTemplate(subj) {
+		p.template, _ = subject.ParseTemplate(subj) // when invalid, Publish refuses the literal
+	}
 	for _, o := range opts {
 		o(p)
 	}
 	return p
+}
+
+// subjectFor returns the subject Publish uses for m.
+func (p *Publisher) subjectFor(m proto.Message) (string, error) {
+	if p.template == nil {
+		return p.subject, nil
+	}
+	return p.template.Expand(m)
 }
 
 // PublishOption changes one Publish call.
@@ -85,11 +100,15 @@ func (p *Publisher) Publish(ctx context.Context, m proto.Message, opts ...Publis
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.timeout)
 	defer cancel()
+	subj, err := p.subjectFor(m)
+	if err != nil {
+		return nil, fmt.Errorf("protonats: publish to %s: %w", p.subject, err)
+	}
 	var ack *jetstream.PubAck
-	err := middleware.ChainPublisher(p.chain, func(ctx context.Context, pub *middleware.Publication) (err error) {
+	err = middleware.ChainPublisher(p.chain, func(ctx context.Context, pub *middleware.Publication) (err error) {
 		ack, err = p.publish(ctx, pub, o.id)
 		return err
-	})(ctx, &middleware.Publication{Subject: p.subject, Message: m, Header: o.header})
+	})(ctx, &middleware.Publication{Subject: subj, Template: p.subject, Message: m, Header: o.header})
 	if err != nil {
 		return nil, fmt.Errorf("protonats: publish to %s: %w", p.subject, err)
 	}

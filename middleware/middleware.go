@@ -1,5 +1,5 @@
-// Package middleware defines the four interception points of Protonats: RPC
-// client, RPC server, publisher and consumer.
+// Package middleware defines the interception points of Protonats: RPC client
+// and server, both unary and streaming, publisher and consumer.
 //
 // The first middleware of a chain is the outermost one. Middleware is the place
 // for logging, validation, metrics, tracing and idempotency checks; the
@@ -37,10 +37,46 @@ type UnaryServer func(ctx context.Context, info RPCInfo, req proto.Message, next
 // all retry attempts.
 type UnaryClient func(ctx context.Context, info RPCInfo, req proto.Message, next UnaryHandler) (proto.Message, error)
 
+// ServerStream sends the messages of a server streaming call.
+type ServerStream interface {
+	// Send blocks while the receiver is behind by a full window.
+	Send(proto.Message) error
+	// Draining is closed when the server starts to shut down.
+	Draining() <-chan struct{}
+}
+
+// StreamHandler processes one server streaming call. The stream ends when it
+// returns.
+type StreamHandler func(ctx context.Context, req proto.Message, stream ServerStream) error
+
+// StreamServer intercepts a server streaming call on the server. Wrap stream to
+// see its messages.
+type StreamServer func(ctx context.Context, info RPCInfo, req proto.Message, stream ServerStream, next StreamHandler) error
+
+// ClientStream receives the messages of a server streaming call.
+type ClientStream interface {
+	// Recv decodes the next message into m. It returns io.EOF after the last
+	// one.
+	Recv(m proto.Message) error
+	// Close abandons the stream.
+	Close()
+}
+
+// StreamOpener opens one stream.
+type StreamOpener func(ctx context.Context, req proto.Message) (ClientStream, error)
+
+// StreamClient intercepts the opening of a stream on the client. Wrap the
+// returned stream to see its messages and its end.
+type StreamClient func(ctx context.Context, info RPCInfo, req proto.Message, next StreamOpener) (ClientStream, error)
+
 // Publication is an event about to be published.
 type Publication struct {
 	Subject string
-	Message proto.Message
+	// Template is the subject as declared in protobuf. It differs from Subject
+	// when the declaration refers to fields. Unlike Subject, it is suitable for
+	// metric labels.
+	Template string
+	Message  proto.Message
 	// Header holds user headers. Middleware may modify it.
 	Header nats.Header
 }
@@ -104,6 +140,26 @@ func ChainUnary[M ~func(context.Context, RPCInfo, proto.Message, UnaryHandler) (
 	return h
 }
 
+// ChainStreamServer combines stream server middleware with the final handler.
+func ChainStreamServer(info RPCInfo, chain []StreamServer, final StreamHandler) StreamHandler {
+	h := final
+	for i := len(chain) - 1; i >= 0; i-- {
+		m, next := chain[i], h
+		h = func(ctx context.Context, req proto.Message, s ServerStream) error { return m(ctx, info, req, s, next) }
+	}
+	return h
+}
+
+// ChainStreamClient combines stream client middleware with the final opener.
+func ChainStreamClient(info RPCInfo, chain []StreamClient, final StreamOpener) StreamOpener {
+	h := final
+	for i := len(chain) - 1; i >= 0; i-- {
+		m, next := chain[i], h
+		h = func(ctx context.Context, req proto.Message) (ClientStream, error) { return m(ctx, info, req, next) }
+	}
+	return h
+}
+
 // ChainPublisher combines publisher middleware with the final handler.
 func ChainPublisher(chain []Publisher, final PublishHandler) PublishHandler {
 	h := final
@@ -143,6 +199,19 @@ func RecoverServer() UnaryServer {
 			}
 		}()
 		return next(ctx, req)
+	}
+}
+
+// RecoverStreamServer turns a panic in a streaming handler into an Internal
+// error.
+func RecoverStreamServer() StreamServer {
+	return func(ctx context.Context, _ RPCInfo, req proto.Message, s ServerStream, next StreamHandler) (err error) {
+		defer func() {
+			if v := recover(); v != nil {
+				err = status.Wrap(status.Internal, &PanicError{Value: v, Stack: debug.Stack()}, "internal error")
+			}
+		}()
+		return next(ctx, req, s)
 	}
 }
 
